@@ -1,0 +1,5 @@
+{
+  "appHost": {
+    "path": "netfds.AppHost/netfds.AppHost.csproj"
+  }
+}

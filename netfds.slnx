@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/netfds.AppHost/netfds.AppHost.csproj" />
+  <Project Path="src/netfds.ServiceDefaults/netfds.ServiceDefaults.csproj" />
+  <Project Path="src/netfds/netfds.csproj" />
+</Solution>
