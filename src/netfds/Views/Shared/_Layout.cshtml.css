@@ -11,16 +11,21 @@ a {
   color: #0077cc;
 }
 
-.btn-primary {
-  color: #fff;
-  background-color: #1b6ec2;
-  border-color: #1861ac;
+.btn-solid.theme-primary {
+  --bs-theme-bg: #1b6ec2;
+  --bs-theme-contrast: #fff;
 }
 
-.nav-pills .nav-link.active, .nav-pills .show > .nav-link {
-  color: #fff;
-  background-color: #1b6ec2;
-  border-color: #1861ac;
+.btn-outline.theme-primary {
+  --bs-theme-bg: #1b6ec2;
+  --bs-theme-fg: #1861ac;
+  --bs-theme-border: #1861ac;
+  --bs-theme-contrast: #fff;
+}
+
+.nav-pills {
+  --bs-nav-pills-link-active-color: #fff;
+  --bs-nav-pills-link-active-bg: #1b6ec2;
 }
 
 .border-top {
