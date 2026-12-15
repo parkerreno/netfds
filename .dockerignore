@@ -1,0 +1,12 @@
+**/bin
+**/obj
+**/data
+.git
+.github
+.vs
+.tools
+tests
+*.user
+*.suo
+docker-compose*.yml
+.env

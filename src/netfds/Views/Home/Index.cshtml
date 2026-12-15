@@ -1,8 +1,58 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+@model HomeViewModel
+@{
+    ViewData["Title"] = Model.Repository is null ? "Repository" : (LocalizedText.Resolve(Model.Repository.NameJson, "en-US") ?? Model.Repository.DefaultName);
 }
 
-<div class="text-center">
-    <h1 class="fs-4xl fw-light">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+@if (Model.Repository is null)
+{
+    <div class="alert alert-warning">No repository is configured yet. Sign in to the admin UI to initialize netfds.</div>
+}
+else
+{
+    <section class="p-4 p-md-5 mb-4 rounded-4 bg-body-tertiary border">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-8">
+                <h1 class="display-6 fw-semibold mb-2">@ViewData["Title"]</h1>
+                <p class="lead text-body-secondary mb-3">
+                    @(LocalizedText.Resolve(Model.Repository.DescriptionJson, "en-US") ?? "A repository served by netfds.")
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-primary" asp-action="AddRepo">Add to F-Droid</a>
+                    <a class="btn btn-outline-secondary" asp-action="Apps">Browse @Model.AppCount apps</a>
+                </div>
+            </div>
+            <div class="col-lg-4 text-lg-end">
+                <img src="@Url.Action("Qr", "Home")" alt="Repository QR code" class="qr-code bg-white p-2 rounded" width="180" height="180" />
+            </div>
+        </div>
+    </section>
+
+    @if (Model.Categories.Count > 0)
+    {
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            @foreach (var category in Model.Categories)
+            {
+                <a class="badge text-bg-secondary text-decoration-none" asp-action="Apps" asp-route-category="@category.Key">@category.Key</a>
+            }
+        </div>
+    }
+
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <h2 class="h4 mb-0">Recently updated</h2>
+        <a class="small" asp-action="Apps">All apps</a>
+    </div>
+
+    @if (Model.LatestApps.Count == 0)
+    {
+        <div class="alert alert-secondary">No apps have been published yet. Upload an APK from the admin UI to get started.</div>
+    }
+    else
+    {
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+            @foreach (var app in Model.LatestApps)
+            {
+                <div class="col">@await Html.PartialAsync("_AppCard", app)</div>
+            }
+        </div>
+    }
+}

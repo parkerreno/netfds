@@ -1,0 +1,124 @@
+@model SourceEditViewModel
+@{
+    ViewData["Title"] = Model.Id is null ? "Add import source" : "Edit import source";
+}
+
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+
+<form method="post" asp-action="SaveSource" class="row g-4">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body">
+                <div asp-validation-summary="All" class="text-danger small mb-2"></div>
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label class="form-label" asp-for="Name">Name</label>
+                        <input class="form-control" asp-for="Name" placeholder="My app releases" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" asp-for="Type">Type</label>
+                        <select class="form-select" asp-for="Type" asp-items="Html.GetEnumSelectList<ImportSourceType>()" id="sourceType"></select>
+                    </div>
+                    <div class="col-12" id="githubFields">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" asp-for="Owner">GitHub owner</label>
+                                <input class="form-control" asp-for="Owner" placeholder="example" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" asp-for="Repository">GitHub repository</label>
+                                <input class="form-control" asp-for="Repository" placeholder="my-app" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" asp-for="AssetPattern">APK asset pattern</label>
+                                <input class="form-control" asp-for="AssetPattern" />
+                                <div class="form-text">Semicolon or comma separated globs, e.g. <code>*.apk</code>.</div>
+                            </div>
+                            <div class="col-md-6 d-flex align-items-end">
+                                <div class="form-check">
+                                    <input class="form-check-input" asp-for="IncludePrerelease" />
+                                    <label class="form-check-label" asp-for="IncludePrerelease">Include prereleases</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12" id="mirrorFields">
+                        <div class="row g-3">
+                            <div class="col-md-7">
+                                <label class="form-label" asp-for="Url">Remote repository URL</label>
+                                <input class="form-control" asp-for="Url" placeholder="https://example.org/fdroid/repo" />
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label" asp-for="Fingerprint">Expected SHA-256 fingerprint (optional)</label>
+                                <input class="form-control font-monospace" asp-for="Fingerprint" />
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label" asp-for="Packages">Packages to import</label>
+                                <input class="form-control" asp-for="Packages" placeholder="Leave empty for all packages" />
+                                <div class="form-text">Comma-separated package names.</div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" asp-for="MaxPackages">Max packages</label>
+                                <input class="form-control" asp-for="MaxPackages" type="number" min="1" />
+                            </div>
+                            <div class="col-12 d-flex gap-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" asp-for="LatestOnly" />
+                                    <label class="form-check-label" asp-for="LatestOnly">Import only the latest version</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" asp-for="IntervalMinutes">Check interval (minutes)</label>
+                        <input class="form-control" asp-for="IntervalMinutes" type="number" min="5" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" asp-for="AppId">Bind to app (optional)</label>
+                        <select class="form-select" asp-for="AppId">
+                            <option value="">Any package in this repository</option>
+                            @foreach (var app in Model.Apps)
+                            {
+                                <option value="@app.Id">@app.PackageName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12 d-flex gap-4">
+                        <div class="form-check">
+                            <input class="form-check-input" asp-for="IsEnabled" />
+                            <label class="form-check-label" asp-for="IsEnabled">Enabled</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" asp-for="AutoPublish" />
+                            <label class="form-check-label" asp-for="AutoPublish">Auto-publish imports</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer d-flex justify-content-between">
+                <a class="btn btn-outline-secondary" asp-action="Sources">Back</a>
+                <button class="btn btn-primary" type="submit">Save source</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        (() => {
+            const type = document.getElementById('sourceType');
+            const github = document.getElementById('githubFields');
+            const mirror = document.getElementById('mirrorFields');
+            const sync = () => {
+                const selected = type.selectedOptions.length > 0 ? type.selectedOptions[0].text : '';
+                const isGithub = selected.startsWith('GitHub');
+                github.classList.toggle('d-none', !isGithub);
+                mirror.classList.toggle('d-none', isGithub);
+            };
+            sync();
+            type.addEventListener('change', sync);
+        })();
+    </script>
+}

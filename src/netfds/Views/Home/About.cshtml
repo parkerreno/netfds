@@ -1,0 +1,23 @@
+@model AboutViewModel
+@{
+    ViewData["Title"] = "About netfds";
+}
+
+<section class="mb-4">
+    <h1 class="h3">About netfds</h1>
+    <p class="text-body-secondary mb-2">
+        netfds is an F-Droid-compatible repository server for .NET. It publishes signed F-Droid indices,
+        APKs, icons and screenshots, and provides a web UI and admin UI for managing repositories.
+    </p>
+    <p class="mb-0">
+        <a href="@Model.RepositoryUrl" target="_blank" rel="noopener">View the netfds source on GitHub</a>
+        &middot;
+        <a href="@Model.LicenseUrl" target="_blank" rel="noopener">netfds is licensed under the AGPL-3.0 license</a>
+        &middot;
+        <a href="@Model.NoticesUrl" target="_blank" rel="noopener">View the raw third-party notices</a>
+    </p>
+</section>
+
+<div class="third-party-notices">
+    @Model.NoticesHtml
+</div>

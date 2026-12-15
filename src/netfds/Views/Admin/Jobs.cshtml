@@ -1,0 +1,38 @@
+@model JobsViewModel
+@{
+    ViewData["Title"] = "Jobs";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 mb-1">Background jobs</h1>
+        <p class="text-body-secondary mb-0">Publishing, GitHub imports and mirror imports.</p>
+    </div>
+    <a class="btn btn-outline-secondary" asp-action="Index">Dashboard</a>
+</div>
+
+@if (Model.Jobs.Count == 0)
+{
+    <div class="alert alert-secondary">No jobs yet.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Type</th><th>Status</th><th>Attempts</th><th>Progress</th><th>Error</th><th>Updated</th></tr></thead>
+            <tbody>
+                @foreach (var job in Model.Jobs)
+                {
+                    <tr>
+                        <td><code>@job.Type</code></td>
+                        <td><span class="badge @(job.Status == JobStatus.Succeeded ? "text-bg-success" : job.Status == JobStatus.Dead || job.Status == JobStatus.Failed ? "text-bg-danger" : "text-bg-secondary")">@job.Status</span></td>
+                        <td>@job.Attempts / @job.MaxAttempts</td>
+                        <td class="small text-body-secondary">@job.Progress</td>
+                        <td class="small text-danger text-break">@(job.Status == JobStatus.Succeeded || job.LastError is null ? "" : job.LastError[..Math.Min(160, job.LastError.Length)])</td>
+                        <td class="small">@DateTimeOffset.FromUnixTimeMilliseconds(job.UpdatedAtMs).LocalDateTime.ToString("u")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

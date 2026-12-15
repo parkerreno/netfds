@@ -1,0 +1,52 @@
+@model SourcesViewModel
+@{
+    ViewData["Title"] = "Import sources";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Import sources</h1>
+        <p class="text-body-secondary mb-0">Watch GitHub releases for new APKs.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-primary" asp-action="Source">Add source</a>
+        <a class="btn btn-outline-secondary" asp-action="Index">Dashboard</a>
+    </div>
+</div>
+
+@if (Model.Sources.Count == 0)
+{
+    <div class="alert alert-secondary">No sources yet. Add a GitHub repository to watch for releases.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Name</th><th>Type</th><th>Schedule</th><th>Last run</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var source in Model.Sources)
+                {
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">@source.Name</div>
+                            <div class="small text-body-secondary text-break">@source.ConfigJson</div>
+                        </td>
+                        <td>@source.Type</td>
+                        <td>@source.IntervalMinutes min</td>
+                        <td>@(source.LastRunAt?.LocalDateTime.ToString("u") ?? "Never")</td>
+                        <td><span class="badge @(source.IsEnabled ? "text-bg-success" : "text-bg-secondary")">@(source.IsEnabled ? "enabled" : "disabled")</span></td>
+                        <td class="text-end">
+                            <div class="d-flex justify-content-end gap-2">
+                                <form method="post" asp-action="RunSource" asp-route-id="@source.Id">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn btn-sm btn-outline-primary" type="submit">Run now</button>
+                                </form>
+                                <a class="btn btn-sm btn-outline-secondary" asp-action="Source" asp-route-id="@source.Id">Edit</a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

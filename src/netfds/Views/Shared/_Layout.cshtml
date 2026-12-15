@@ -1,56 +1,80 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" data-bs-theme="light">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - netfds</title>
-    <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/netfds.styles.css" asp-append-version="true" />
 </head>
-<body>
-    <header>
-        <nav class="navbar sm:navbar-expand bg-body border-bottom box-shadow mb-5">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">netfds</a>
-                <button class="btn-icon navbar-toggler" type="button" data-bs-toggle="drawer" data-bs-target="#navbarDrawer" aria-controls="navbarDrawer"
-                        aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon" aria-hidden="true"></span>
-                </button>
-                <dialog class="drawer drawer-end" id="navbarDrawer" aria-labelledby="navbarDrawerLabel">
-                    <div class="drawer-header">
-                        <h5 class="drawer-title" id="navbarDrawerLabel">Menu</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
-                    </div>
-                    <div class="drawer-body mb-2 sm:mb-0">
-                        <ul class="navbar-nav me-auto">
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                            </li>
-                        </ul>
-                    </div>
-                </dialog>
-            </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-5">
-            @RenderBody()
-        </main>
-    </div>
-
-    <footer class="border-top footer fg-secondary">
+<body class="d-flex flex-column min-vh-100">
+    <nav class="navbar navbar-expand-md bg-body-tertiary border-bottom">
         <div class="container">
-            &copy; 2026 - netfds - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+            <a class="navbar-brand fw-semibold" asp-controller="Home" asp-action="Index">netfds</a>
+            <button class="navbar-toggler" type="button" id="mainNavToggle"
+                    aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link" asp-controller="Home" asp-action="Apps">Apps</a></li>
+                    <li class="nav-item"><a class="nav-link" asp-controller="Home" asp-action="AddRepo">Add to F-Droid</a></li>
+                </ul>
+                <ul class="navbar-nav align-items-md-center gap-2">
+                    <li class="nav-item"><a class="nav-link" asp-controller="Admin" asp-action="Index">Admin</a></li>
+                    <li class="nav-item">
+                        <button id="themeToggle" class="btn btn-sm btn-outline-secondary" type="button">Dark</button>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-4 flex-grow-1">
+        @if (TempData["Message"] is string message)
+        {
+            <div class="alert alert-info alert-dismissible fade show" role="alert">
+                @message
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+        @RenderBody()
+    </main>
+
+    <footer class="border-top py-3 mt-auto text-body-secondary">
+        <div class="container text-center small">
+            <a asp-controller="Home" asp-action="About">Powered by netfds</a>
         </div>
     </footer>
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script type="module" src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        (() => {
+            const root = document.documentElement;
+            const button = document.getElementById('themeToggle');
+            const navButton = document.getElementById('mainNavToggle');
+            const nav = document.getElementById('mainNav');
+            navButton?.addEventListener('click', () => {
+                if (!nav) return;
+                const open = nav.classList.toggle('show');
+                navButton.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+            const saved = localStorage.getItem('netfds-theme');
+            if (saved) root.setAttribute('data-bs-theme', saved);
+            const sync = () => {
+                const dark = root.getAttribute('data-bs-theme') === 'dark';
+                if (button) button.textContent = dark ? 'Light' : 'Dark';
+            };
+            sync();
+            button?.addEventListener('click', () => {
+                const next = root.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+                root.setAttribute('data-bs-theme', next);
+                localStorage.setItem('netfds-theme', next);
+                sync();
+            });
+        })();
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

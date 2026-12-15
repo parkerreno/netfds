@@ -17,6 +17,10 @@
 # Mono auto generated files
 mono_crash.*
 
+# netfds local data and tools
+src/netfds/data/
+.tools/
+
 # Build results
 [Dd]ebug/
 [Dd]ebugPublic/

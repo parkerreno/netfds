@@ -1,0 +1,64 @@
+@model AddRepoViewModel
+@{
+    ViewData["Title"] = "Add to F-Droid";
+}
+
+<h1 class="h3 mb-3">Add this repository to F-Droid</h1>
+
+@if (Model.Repository is null || string.IsNullOrWhiteSpace(Model.Address) || string.IsNullOrWhiteSpace(Model.Fingerprint))
+{
+    <div class="alert alert-warning">The repository is not ready yet. Publish it from the admin UI first.</div>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <ol class="list-group list-group-numbered mb-4">
+                <li class="list-group-item">Open F-Droid and go to <strong>Settings &rarr; Repositories</strong>.</li>
+                <li class="list-group-item">Tap <strong>Add repository</strong> and enter the repository URL below.</li>
+                <li class="list-group-item">Confirm the fingerprint matches, then update the repository.</li>
+            </ol>
+
+            <div class="mb-3">
+                <label class="form-label">Repository URL</label>
+                <div class="input-group">
+                    <input class="form-control" readonly value="@Model.Address" id="repoUrl" />
+                    <button class="btn btn-outline-secondary" type="button" data-copy="repoUrl">Copy</button>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">SHA-256 fingerprint</label>
+                <div class="input-group">
+                    <input class="form-control font-monospace" readonly value="@Model.Fingerprint" id="repoFingerprint" />
+                    <button class="btn btn-outline-secondary" type="button" data-copy="repoFingerprint">Copy</button>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Model.DeepLink))
+            {
+                <a class="btn btn-primary" href="@Model.DeepLink">Open in F-Droid</a>
+                <p class="small text-body-secondary mt-2 mb-0">The link uses the <code>fdroidrepos://</code> scheme and includes the fingerprint.</p>
+            }
+        </div>
+        <div class="col-lg-5 text-center">
+            <img src="@Url.Action("Qr", "Home")" alt="Repository QR code" class="qr-code bg-white p-2 rounded border" width="260" height="260" />
+            <p class="small text-body-secondary mt-2">Scan with a phone that has F-Droid installed.</p>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('[data-copy]').forEach(button => {
+            button.addEventListener('click', async () => {
+                const input = document.getElementById(button.dataset.copy);
+                if (!input) return;
+                await navigator.clipboard.writeText(input.value);
+                const original = button.textContent;
+                button.textContent = 'Copied';
+                setTimeout(() => button.textContent = original, 1500);
+            });
+        });
+    </script>
+}

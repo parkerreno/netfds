@@ -1,0 +1,163 @@
+@model AppDetailsViewModel
+@{
+    var name = LocalizedText.Resolve(Model.App.NameJson, Model.Locale) ?? Model.App.DefaultName;
+    var summary = LocalizedText.Resolve(Model.App.SummaryJson, Model.Locale);
+    var description = LocalizedText.Resolve(Model.App.DescriptionJson, Model.Locale);
+    var latest = Model.Versions.FirstOrDefault();
+    ViewData["Title"] = name;
+}
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a asp-action="Apps">Apps</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@name</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="d-flex gap-3 align-items-start mb-4">
+            @if (!string.IsNullOrWhiteSpace(Model.App.IconBlobId))
+            {
+                <img class="app-icon app-icon-large" src="/media/@Model.App.IconBlobId" alt="" />
+            }
+            else
+            {
+                <div class="app-icon app-icon-large app-icon-placeholder">@(string.IsNullOrEmpty(name) ? "?" : name[..1].ToUpperInvariant())</div>
+            }
+            <div>
+                <h1 class="h3 mb-1">@name</h1>
+                <div class="text-body-secondary mb-2">@Model.App.PackageName</div>
+                @if (!string.IsNullOrWhiteSpace(summary))
+                {
+                    <p class="lead fs-6 mb-0">@summary</p>
+                }
+            </div>
+        </div>
+
+        @if (Model.Screenshots.Count > 0)
+        {
+            <div class="d-flex gap-2 overflow-auto pb-2 mb-4">
+                @foreach (var screenshot in Model.Screenshots.Take(8))
+                {
+                    <img class="screenshot rounded border" src="/media/@screenshot.BlobId" alt="" loading="lazy" />
+                }
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(description))
+        {
+            <section class="mb-4">
+                <h2 class="h5">About</h2>
+                <div class="text-body-secondary description">@description</div>
+            </section>
+        }
+
+        @if (Model.Permissions.Count > 0)
+        {
+            <section class="mb-4">
+                <h2 class="h5">Permissions</h2>
+                <details>
+                    <summary class="text-body-secondary">@Model.Permissions.Count permission@(Model.Permissions.Count == 1 ? "" : "s")</summary>
+                    <ul class="small mt-2">
+                        @foreach (var permission in Model.Permissions)
+                        {
+                            <li><code>@permission</code></li>
+                        }
+                    </ul>
+                </details>
+            </section>
+        }
+    </div>
+
+    <aside class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-body">
+                @if (latest is not null)
+                {
+                    <div class="d-flex justify-content-between small text-body-secondary mb-2">
+                        <span>Version @latest.VersionName</span>
+                        <span>@FormatSize(latest.Size)</span>
+                    </div>
+                    <a class="btn btn-primary w-100 mb-2" href="@(Model.Address)/@latest.FileName">Download APK</a>
+                    <a class="btn btn-outline-secondary w-100" href="market://details?id=@Model.App.PackageName">Open in F-Droid</a>
+                    <p class="small text-body-secondary mt-2 mb-0">Add this repository first if F-Droid does not know it yet.</p>
+                }
+                else
+                {
+                    <p class="mb-0 text-body-secondary">No published versions.</p>
+                }
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Model.Address))
+        {
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h2 class="h6">Repository</h2>
+                    <p class="small font-monospace text-break mb-2">@Model.Address</p>
+                    <a class="btn btn-sm btn-outline-secondary" asp-action="AddRepo">Add to F-Droid</a>
+                </div>
+            </div>
+        }
+
+        <div class="card">
+            <div class="card-body">
+                <h2 class="h6">Links</h2>
+                <ul class="list-unstyled small mb-0">
+                    @if (!string.IsNullOrWhiteSpace(Model.App.WebSite)) { <li><a href="@Model.App.WebSite">Website</a></li> }
+                    @if (!string.IsNullOrWhiteSpace(Model.App.SourceCode)) { <li><a href="@Model.App.SourceCode">Source code</a></li> }
+                    @if (!string.IsNullOrWhiteSpace(Model.App.IssueTracker)) { <li><a href="@Model.App.IssueTracker">Issue tracker</a></li> }
+                    @if (!string.IsNullOrWhiteSpace(Model.App.Changelog)) { <li><a href="@Model.App.Changelog">Changelog</a></li> }
+                </ul>
+            </div>
+        </div>
+    </aside>
+</div>
+
+<section class="mt-5">
+    <h2 class="h5">Versions</h2>
+    @if (Model.Versions.Count == 0)
+    {
+        <p class="text-body-secondary">No published versions.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr><th>Version</th><th>Code</th><th>Size</th><th>Min SDK</th><th>Added</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var version in Model.Versions)
+                    {
+                        <tr>
+                            <td>@version.VersionName</td>
+                            <td>@version.VersionCode</td>
+                            <td>@FormatSize(version.Size)</td>
+                            <td>@(version.MinSdk?.ToString() ?? "-")</td>
+                            <td>@DateTimeOffset.FromUnixTimeMilliseconds(version.Added).LocalDateTime.ToString("yyyy-MM-dd")</td>
+                            <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="@(Model.Address)/@version.FileName">Download</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@functions {
+    private static string FormatSize(long bytes)
+    {
+        if (bytes <= 0) return "-";
+        string[] units = ["B", "KB", "MB", "GB"];
+        var value = (double)bytes;
+        var unit = 0;
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+        return $"{value:0.#} {units[unit]}";
+    }
+}

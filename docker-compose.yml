@@ -1,0 +1,42 @@
+services:
+  netfds:
+    build:
+      context: .
+      dockerfile: src/netfds/Dockerfile
+    image: netfds:local
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ASPNETCORE_ENVIRONMENT: Production
+      NETFDS__DATA_DIRECTORY: /data
+      NETFDS__PUBLIC_BASE_URL: ${NETFDS_PUBLIC_BASE_URL:-http://localhost:8080}
+      NETFDS__ENABLE_HTTPS_REDIRECTION: "false"
+      DATABASE__PROVIDER: Sqlite
+      CONNECTIONSTRINGS__NETFDS: Data Source=/data/netfds.db
+      STORAGE__BLOB_DIRECTORY: /data/blobs
+      STORAGE__REPO_DIRECTORY: /data/repo
+
+      # OIDC is used when Authority + ClientId are set; otherwise the
+      # admin username/password fallback is used.
+      AUTH__MODE: Auto
+      AUTH__OIDC__AUTHORITY: ${NETFDS_OIDC_AUTHORITY:-}
+      AUTH__OIDC__CLIENT_ID: ${NETFDS_OIDC_CLIENT_ID:-}
+      AUTH__OIDC__CLIENT_SECRET: ${NETFDS_OIDC_CLIENT_SECRET:-}
+      AUTH__OIDC__ADMIN_EMAILS__0: ${NETFDS_ADMIN_EMAIL:-}
+      AUTH__ADMIN__USERNAME: ${NETFDS_ADMIN_USERNAME:-admin}
+      AUTH__ADMIN__PASSWORD: ${NETFDS_ADMIN_PASSWORD:-}
+      # GITHUB__TOKEN: ${GITHUB_TOKEN:-}
+    volumes:
+      - netfds-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/alive"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  netfds-data:
+

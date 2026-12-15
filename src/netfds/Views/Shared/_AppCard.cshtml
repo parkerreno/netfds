@@ -1,0 +1,27 @@
+@model App
+@{
+    var name = LocalizedText.Resolve(Model.NameJson, "en-US") ?? Model.DefaultName;
+    var summary = LocalizedText.Resolve(Model.SummaryJson, "en-US");
+}
+<div class="card h-100 app-card">
+    <div class="card-body d-flex gap-3">
+        @if (!string.IsNullOrWhiteSpace(Model.IconBlobId))
+        {
+            <img class="app-icon" src="/media/@Model.IconBlobId" alt="" loading="lazy" />
+        }
+        else
+        {
+            <div class="app-icon app-icon-placeholder">@(string.IsNullOrEmpty(name) ? "?" : name[..1].ToUpperInvariant())</div>
+        }
+        <div class="min-w-0">
+            <h3 class="h6 mb-1">
+                <a class="stretched-link text-decoration-none" asp-controller="Home" asp-action="Details" asp-route-id="@Model.PackageName">@name</a>
+            </h3>
+            <div class="small text-body-secondary text-truncate">@Model.PackageName</div>
+            @if (!string.IsNullOrWhiteSpace(summary))
+            {
+                <p class="small mb-0 mt-2 text-body-secondary line-clamp-2">@summary</p>
+            }
+        </div>
+    </div>
+</div>

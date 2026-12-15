@@ -1,0 +1,27 @@
+@model UploadViewModel
+@{
+    ViewData["Title"] = "Upload APK";
+}
+
+<h1 class="h3 mb-3">Upload APK</h1>
+
+<div class="row">
+    <div class="col-lg-7">
+        <form method="post" asp-action="Upload" enctype="multipart/form-data" class="card">
+            @Html.AntiForgeryToken()
+            <div class="card-body">
+                <div asp-validation-summary="All" class="text-danger small mb-2"></div>
+                <div class="mb-3">
+                    <label class="form-label" for="apk">APK file</label>
+                    <input class="form-control" id="apk" name="apk" type="file" accept=".apk,application/vnd.android.package-archive" required />
+                    <div class="form-text">The APK is inspected and added as a draft version. You can edit its metadata before publishing.</div>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" asp-for="PublishImmediately" />
+                    <label class="form-check-label" asp-for="PublishImmediately">Publish immediately</label>
+                </div>
+                <button class="btn btn-primary" type="submit">Import APK</button>
+            </div>
+        </form>
+    </div>
+</div>

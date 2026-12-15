@@ -1,5 +1,19 @@
 <Solution>
-  <Project Path="src/netfds.AppHost/netfds.AppHost.csproj" />
-  <Project Path="src/netfds.ServiceDefaults/netfds.ServiceDefaults.csproj" />
+  <Folder Name="/Solution Items/">
+    <File Path="global.json" />
+    <File Path="Directory.Packages.props" />
+    <File Path="Directory.Build.props" />
+    <File Path="README.md" />
+    <File Path="THIRD-PARTY-NOTICES.md" />
+    <File Path="third-party/SkiaSharp-THIRD-PARTY-NOTICES.txt" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/netfds.Core/netfds.Core.csproj" />
+    <Project Path="src/netfds.Infrastructure/netfds.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/netfds.Core.Tests/netfds.Core.Tests.csproj" />
+    <Project Path="tests/netfds.IntegrationTests/netfds.IntegrationTests.csproj" />
+  </Folder>
   <Project Path="src/netfds/netfds.csproj" />
 </Solution>

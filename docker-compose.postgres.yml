@@ -1,0 +1,27 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: netfds
+      POSTGRES_USER: netfds
+      POSTGRES_PASSWORD: ${NETFDS_DB_PASSWORD:?set NETFDS_DB_PASSWORD}
+    volumes:
+      - netfds-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U netfds -d netfds"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  netfds:
+    environment:
+      DATABASE__PROVIDER: Postgres
+      CONNECTIONSTRINGS__NETFDS: Host=postgres;Port=5432;Database=netfds;Username=netfds;Password=${NETFDS_DB_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  netfds-pg:
+

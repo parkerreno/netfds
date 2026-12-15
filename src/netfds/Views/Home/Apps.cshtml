@@ -1,0 +1,59 @@
+@model AppListViewModel
+@{
+    ViewData["Title"] = "Apps";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Apps</h1>
+        <p class="text-body-secondary mb-0">@Model.TotalCount app@(Model.TotalCount == 1 ? "" : "s") in this repository</p>
+    </div>
+    <form class="d-flex gap-2" method="get" asp-action="Apps">
+        <input class="form-control" type="search" name="q" value="@Model.Query" placeholder="Search apps" aria-label="Search apps" />
+        @if (!string.IsNullOrWhiteSpace(Model.Category))
+        {
+            <input type="hidden" name="category" value="@Model.Category" />
+        }
+        <button class="btn btn-primary" type="submit">Search</button>
+    </form>
+</div>
+
+@if (Model.Categories.Count > 0)
+{
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        <a class="badge text-decoration-none @(string.IsNullOrWhiteSpace(Model.Category) ? "text-bg-primary" : "text-bg-secondary")" asp-action="Apps" asp-route-q="@Model.Query">All</a>
+        @foreach (var category in Model.Categories)
+        {
+            <a class="badge text-decoration-none @(Model.Category == category.Key ? "text-bg-primary" : "text-bg-secondary")"
+               asp-action="Apps" asp-route-category="@category.Key" asp-route-q="@Model.Query">@category.Key</a>
+        }
+    </div>
+}
+
+@if (Model.Apps.Count == 0)
+{
+    <div class="alert alert-secondary">No apps found.</div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+        @foreach (var app in Model.Apps)
+        {
+            <div class="col">@await Html.PartialAsync("_AppCard", app)</div>
+        }
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="mt-4" aria-label="App pages">
+            <ul class="pagination justify-content-center">
+                @for (var page = 1; page <= Model.TotalPages; page++)
+                {
+                    <li class="page-item @(page == Model.Page ? "active" : "")">
+                        <a class="page-link" asp-action="Apps" asp-route-q="@Model.Query" asp-route-category="@Model.Category" asp-route-page="@(page)">@(page)</a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}

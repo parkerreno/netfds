@@ -8,7 +8,15 @@ a.navbar-brand {
 }
 
 a {
-  color: #0077cc;
+  color: var(--bs-link-color);
+}
+
+.border-top {
+  border-top-color: var(--bs-border-color) !important;
+}
+
+.border-bottom {
+  border-bottom-color: var(--bs-border-color) !important;
 }
 
 .btn-solid.theme-primary {
