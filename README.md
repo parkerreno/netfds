@@ -1,3 +1,6 @@
+> [!WARNING]
+> This is not a stable/ usable project - this is just a fun experiment I've been playing with in my spare time.  Use at your own risk.
+
 # netfds
 
 A self-hosted, F-Droid-compatible repository server.
