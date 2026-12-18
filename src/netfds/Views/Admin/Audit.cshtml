@@ -6,14 +6,14 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h1 class="h3 mb-1">Audit log</h1>
-        <p class="text-body-secondary mb-0">Recent administrative actions.</p>
+        <p class="fg-secondary mb-0">Recent administrative actions.</p>
     </div>
-    <a class="btn btn-outline-secondary" asp-action="Index">Dashboard</a>
+    <a class="btn-outline theme-secondary" asp-action="Index">Dashboard</a>
 </div>
 
 @if (Model.Entries.Count == 0)
 {
-    <div class="alert alert-secondary">No audit entries yet.</div>
+    <div class="alert theme-secondary">No audit entries yet.</div>
 }
 else
 {

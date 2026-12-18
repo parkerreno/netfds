@@ -17,10 +17,10 @@
             <h3 class="h6 mb-1">
                 <a class="stretched-link text-decoration-none" asp-controller="Home" asp-action="Details" asp-route-id="@Model.PackageName">@name</a>
             </h3>
-            <div class="small text-body-secondary text-truncate">@Model.PackageName</div>
+            <div class="small fg-secondary text-truncate">@Model.PackageName</div>
             @if (!string.IsNullOrWhiteSpace(summary))
             {
-                <p class="small mb-0 mt-2 text-body-secondary line-clamp-2">@summary</p>
+                <p class="small mb-0 mt-2 fg-secondary line-clamp-2">@summary</p>
             }
         </div>
     </div>

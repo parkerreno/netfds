@@ -8,24 +8,13 @@ html {
   }
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .check:focus, .radio:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
-}
-
-.navbar .navbar-brand:focus-visible, .navbar .navbar-nav .nav-link:focus-visible {
-  outline: 2px solid #212529;
-  outline-offset: 2px;
-  border-radius: 2px;
-  box-shadow: none;
-}
-
 html {
   position: relative;
   min-height: 100%;
 }
 
 body {
-  margin-bottom: 60px;
+  margin-bottom: 0;
 }
 
 .form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
@@ -35,19 +24,6 @@ body {
 
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
   text-align: start;
-}
-
-body {
-  margin-bottom: 0;
-}
-
-.navbar-toggler {
-  color: var(--bs-body-color);
-  border-color: var(--bs-border-color);
-}
-
-[data-bs-theme="dark"] .navbar-toggler-icon {
-  filter: invert(1) grayscale(1) brightness(2);
 }
 
 .app-icon {
@@ -71,7 +47,7 @@ body {
   justify-content: center;
   font-size: 1.5rem;
   font-weight: 600;
-  color: var(--bs-secondary-color);
+  color: var(--bs-secondary-fg);
 }
 
 .app-card .card-body {
@@ -141,7 +117,7 @@ body {
 }
 
 .third-party-notices thead th {
-  background: var(--bs-tertiary-bg);
+  background: var(--bs-bg-2);
 }
 
 .third-party-notices pre {
@@ -154,10 +130,4 @@ body {
 
 .description {
   white-space: pre-line;
-}
-
-.dark .navbar .navbar-brand:focus-visible,
-[data-bs-theme="dark"] .navbar .navbar-brand:focus-visible,
-[data-bs-theme="dark"] .navbar .navbar-nav .nav-link:focus-visible {
-  outline-color: #f8f9fa;
 }

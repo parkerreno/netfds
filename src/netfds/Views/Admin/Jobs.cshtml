@@ -6,14 +6,14 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h1 class="h3 mb-1">Background jobs</h1>
-        <p class="text-body-secondary mb-0">Publishing, GitHub imports and mirror imports.</p>
+        <p class="fg-secondary mb-0">Publishing, GitHub imports and mirror imports.</p>
     </div>
-    <a class="btn btn-outline-secondary" asp-action="Index">Dashboard</a>
+    <a class="btn-outline theme-secondary" asp-action="Index">Dashboard</a>
 </div>
 
 @if (Model.Jobs.Count == 0)
 {
-    <div class="alert alert-secondary">No jobs yet.</div>
+    <div class="alert theme-secondary">No jobs yet.</div>
 }
 else
 {
@@ -25,10 +25,10 @@ else
                 {
                     <tr>
                         <td><code>@job.Type</code></td>
-                        <td><span class="badge @(job.Status == JobStatus.Succeeded ? "text-bg-success" : job.Status == JobStatus.Dead || job.Status == JobStatus.Failed ? "text-bg-danger" : "text-bg-secondary")">@job.Status</span></td>
+                        <td><span class="badge @(job.Status == JobStatus.Succeeded ? "theme-success" : job.Status == JobStatus.Dead || job.Status == JobStatus.Failed ? "theme-danger" : "theme-secondary")">@job.Status</span></td>
                         <td>@job.Attempts / @job.MaxAttempts</td>
-                        <td class="small text-body-secondary">@job.Progress</td>
-                        <td class="small text-danger text-break">@(job.Status == JobStatus.Succeeded || job.LastError is null ? "" : job.LastError[..Math.Min(160, job.LastError.Length)])</td>
+                        <td class="small fg-secondary">@job.Progress</td>
+                        <td class="small fg-danger text-break">@(job.Status == JobStatus.Succeeded || job.LastError is null ? "" : job.LastError[..Math.Min(160, job.LastError.Length)])</td>
                         <td class="small">@DateTimeOffset.FromUnixTimeMilliseconds(job.UpdatedAtMs).LocalDateTime.ToString("u")</td>
                     </tr>
                 }

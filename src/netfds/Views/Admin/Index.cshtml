@@ -7,24 +7,24 @@
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
     <div>
         <h1 class="h3 mb-1">@repoName</h1>
-        <p class="text-body-secondary mb-0">Repository administration</p>
+        <p class="fg-secondary mb-0">Repository administration</p>
     </div>
     <div class="d-flex gap-2">
-        <a class="btn btn-primary" asp-action="Upload">Upload APK</a>
-        <a class="btn btn-outline-secondary" asp-action="Apps">Manage apps</a>
-        <a class="btn btn-outline-secondary" asp-action="Sources">Import sources</a>
-        <a class="btn btn-outline-secondary" asp-action="Jobs">Jobs</a>
-        <a class="btn btn-outline-secondary" asp-action="Audit">Audit log</a>
+        <a class="btn-solid theme-primary" asp-action="Upload">Upload APK</a>
+        <a class="btn-outline theme-secondary" asp-action="Apps">Manage apps</a>
+        <a class="btn-outline theme-secondary" asp-action="Sources">Import sources</a>
+        <a class="btn-outline theme-secondary" asp-action="Jobs">Jobs</a>
+        <a class="btn-outline theme-secondary" asp-action="Audit">Audit log</a>
         @if (Model.Repository is not null)
         {
-            <a class="btn btn-outline-secondary" asp-action="Repo" asp-route-id="@Model.Repository.Id">Repository settings</a>
+            <a class="btn-outline theme-secondary" asp-action="Repo" asp-route-id="@Model.Repository.Id">Repository settings</a>
         }
         @if (Model.Repository is not null)
         {
             <form method="post" asp-action="Publish">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="repositoryId" value="@Model.Repository.Id" />
-                <button class="btn btn-outline-secondary" type="submit">Publish now</button>
+                <button class="btn-outline theme-secondary" type="submit">Publish now</button>
             </form>
         }
     </div>
@@ -32,38 +32,38 @@
 
 @if (Model.Repository is null)
 {
-    <div class="alert alert-warning">No repository configured.</div>
+    <div class="alert theme-warning">No repository configured.</div>
 }
 else
 {
-    <div class="row row-cols-2 row-cols-lg-4 g-3 mb-4">
-        <div class="col"><div class="card"><div class="card-body"><div class="text-body-secondary small">Apps</div><div class="fs-3 fw-semibold">@Model.AppCount</div></div></div></div>
-        <div class="col"><div class="card"><div class="card-body"><div class="text-body-secondary small">Published</div><div class="fs-3 fw-semibold">@Model.PublishedAppCount</div></div></div></div>
-        <div class="col"><div class="card"><div class="card-body"><div class="text-body-secondary small">Versions</div><div class="fs-3 fw-semibold">@Model.VersionCount</div></div></div></div>
-        <div class="col"><div class="card"><div class="card-body"><div class="text-body-secondary small">Drafts</div><div class="fs-3 fw-semibold">@Model.DraftVersionCount</div></div></div></div>
+    <div class="row row-cols-2 lg:row-cols-4 g-3 mb-4">
+        <div class="col"><div class="card"><div class="card-body"><div class="fg-secondary small">Apps</div><div class="fs-xl fw-semibold">@Model.AppCount</div></div></div></div>
+        <div class="col"><div class="card"><div class="card-body"><div class="fg-secondary small">Published</div><div class="fs-xl fw-semibold">@Model.PublishedAppCount</div></div></div></div>
+        <div class="col"><div class="card"><div class="card-body"><div class="fg-secondary small">Versions</div><div class="fs-xl fw-semibold">@Model.VersionCount</div></div></div></div>
+        <div class="col"><div class="card"><div class="card-body"><div class="fg-secondary small">Drafts</div><div class="fs-xl fw-semibold">@Model.DraftVersionCount</div></div></div></div>
     </div>
 
     <div class="row g-4">
-        <div class="col-lg-7">
+        <div class="lg:col-7">
             <div class="card">
                 <div class="card-body">
                     <h2 class="h5">Repository</h2>
                     <dl class="row mb-0 small">
-                        <dt class="col-sm-3">Address</dt><dd class="col-sm-9 font-monospace text-break">@Model.Address</dd>
-                        <dt class="col-sm-3">Fingerprint</dt><dd class="col-sm-9 font-monospace text-break">@Model.Fingerprint</dd>
-                        <dt class="col-sm-3">Last publish</dt><dd class="col-sm-9">@(Model.LastSnapshot is null ? "Never" : DateTimeOffset.FromUnixTimeMilliseconds(Model.LastSnapshot.Timestamp).LocalDateTime.ToString("u"))</dd>
-                        <dt class="col-sm-3">Packages in index</dt><dd class="col-sm-9">@(Model.LastSnapshot?.NumPackages.ToString() ?? "-")</dd>
+                        <dt class="sm:col-3">Address</dt><dd class="sm:col-9 font-monospace text-break">@Model.Address</dd>
+                        <dt class="sm:col-3">Fingerprint</dt><dd class="sm:col-9 font-monospace text-break">@Model.Fingerprint</dd>
+                        <dt class="sm:col-3">Last publish</dt><dd class="sm:col-9">@(Model.LastSnapshot is null ? "Never" : DateTimeOffset.FromUnixTimeMilliseconds(Model.LastSnapshot.Timestamp).LocalDateTime.ToString("u"))</dd>
+                        <dt class="sm:col-3">Packages in index</dt><dd class="sm:col-9">@(Model.LastSnapshot?.NumPackages.ToString() ?? "-")</dd>
                     </dl>
                 </div>
             </div>
         </div>
-        <div class="col-lg-5">
+        <div class="lg:col-5">
             <div class="card">
                 <div class="card-body">
                     <h2 class="h5">Recent apps</h2>
                     @if (Model.RecentApps.Count == 0)
                     {
-                        <p class="text-body-secondary mb-0">No apps yet.</p>
+                        <p class="fg-secondary mb-0">No apps yet.</p>
                     }
                     else
                     {
@@ -72,7 +72,7 @@ else
                             {
                                 <li class="d-flex justify-content-between gap-2 py-1 border-bottom">
                                     <a asp-action="App" asp-route-id="@app.Id">@app.DefaultName</a>
-                                    <span class="badge @(app.IsPublished ? "text-bg-success" : "text-bg-secondary")">@(app.IsPublished ? "published" : "draft")</span>
+                                    <span class="badge @(app.IsPublished ? "theme-success" : "theme-secondary")">@(app.IsPublished ? "published" : "draft")</span>
                                 </li>
                             }
                         </ul>

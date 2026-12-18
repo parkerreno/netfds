@@ -6,25 +6,25 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h1 class="h3 mb-1">Repository signing key</h1>
-        <p class="text-body-secondary mb-0">@Model.RepositoryName</p>
+        <p class="fg-secondary mb-0">@Model.RepositoryName</p>
     </div>
-    <a class="btn btn-outline-secondary" asp-action="Repo" asp-route-id="@Model.RepositoryId">Repository settings</a>
+    <a class="btn-outline theme-secondary" asp-action="Repo" asp-route-id="@Model.RepositoryId">Repository settings</a>
 </div>
 
 <div class="row g-4">
-    <div class="col-lg-6">
+    <div class="lg:col-6">
         <div class="card">
             <div class="card-body">
                 <h2 class="h6">Current certificate</h2>
                 <dl class="row small mb-0">
-                    <dt class="col-sm-3">Fingerprint</dt><dd class="col-sm-9 font-monospace text-break">@Model.Fingerprint</dd>
-                    <dt class="col-sm-3">Subject</dt><dd class="col-sm-9">@Model.Subject</dd>
-                    <dt class="col-sm-3">Created</dt><dd class="col-sm-9">@(Model.CreatedAt?.LocalDateTime.ToString("u") ?? "-")</dd>
+                    <dt class="sm:col-3">Fingerprint</dt><dd class="sm:col-9 font-monospace text-break">@Model.Fingerprint</dd>
+                    <dt class="sm:col-3">Subject</dt><dd class="sm:col-9">@Model.Subject</dd>
+                    <dt class="sm:col-3">Created</dt><dd class="sm:col-9">@(Model.CreatedAt?.LocalDateTime.ToString("u") ?? "-")</dd>
                 </dl>
             </div>
         </div>
     </div>
-    <div class="col-lg-6">
+    <div class="lg:col-6">
         <div class="card mb-3">
             <div class="card-body">
                 <h2 class="h6">Export / backup</h2>
@@ -32,7 +32,7 @@
                     @Html.AntiForgeryToken()
                     <label class="form-label" for="exportPassword">PKCS#12 password</label>
                     <input class="form-control mb-2" id="exportPassword" name="password" type="password" required minlength="6" />
-                    <button class="btn btn-outline-secondary" type="submit">Download .pfx</button>
+                    <button class="btn-outline theme-secondary" type="submit">Download .pfx</button>
                 </form>
             </div>
         </div>
@@ -44,17 +44,17 @@
                     <input class="form-control mb-2" name="pfx" type="file" accept=".pfx,.p12" required />
                     <input class="form-control mb-2" name="password" type="password" placeholder="Keystore password" required />
                     <input class="form-control mb-2" name="alias" placeholder="Alias (default NETFDS)" />
-                    <button class="btn btn-outline-primary" type="submit">Import key</button>
+                    <button class="btn-outline theme-primary" type="submit">Import key</button>
                 </form>
             </div>
         </div>
         <div class="card">
             <div class="card-body">
                 <h2 class="h6">Generate a new key</h2>
-                <p class="small text-body-secondary">Existing clients trust the current certificate. Generate a new key only for a new repository or a planned key rotation.</p>
+                <p class="small fg-secondary">Existing clients trust the current certificate. Generate a new key only for a new repository or a planned key rotation.</p>
                 <form method="post" asp-action="GenerateKey" asp-route-id="@Model.RepositoryId">
                     @Html.AntiForgeryToken()
-                    <button class="btn btn-outline-danger" type="submit">Generate new key</button>
+                    <button class="btn-outline theme-danger" type="submit">Generate new key</button>
                 </form>
             </div>
         </div>

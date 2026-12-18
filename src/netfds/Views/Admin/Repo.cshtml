@@ -7,16 +7,16 @@
 
 <form method="post" asp-action="SaveRepo" asp-route-id="@Model.Id" enctype="multipart/form-data" class="row g-4">
     @Html.AntiForgeryToken()
-    <div class="col-lg-8">
+    <div class="lg:col-8">
         <div class="card">
             <div class="card-body">
-                <div asp-validation-summary="All" class="text-danger small mb-2"></div>
+                <div asp-validation-summary="All" class="fg-danger small mb-2"></div>
                 <div class="row g-3">
-                    <div class="col-md-8">
+                    <div class="md:col-8">
                         <label class="form-label" asp-for="Name">Repository name</label>
                         <input class="form-control" asp-for="Name" />
                     </div>
-                    <div class="col-md-4">
+                    <div class="md:col-4">
                         <label class="form-label" asp-for="Slug">Slug</label>
                         <input class="form-control" asp-for="Slug" readonly />
                     </div>
@@ -24,19 +24,19 @@
                         <label class="form-label" asp-for="Description">Description</label>
                         <textarea class="form-control" asp-for="Description" rows="4"></textarea>
                     </div>
-                    <div class="col-md-6">
+                    <div class="md:col-6">
                         <label class="form-label" asp-for="Address">Address override</label>
                         <input class="form-control" asp-for="Address" placeholder="Leave empty to derive from the public base URL" />
                     </div>
-                    <div class="col-md-6">
+                    <div class="md:col-6">
                         <label class="form-label" asp-for="WebBaseUrl">Web base URL</label>
                         <input class="form-control" asp-for="WebBaseUrl" />
                     </div>
-                    <div class="col-md-6">
+                    <div class="md:col-6">
                         <label class="form-label" for="icon">Repository icon</label>
                         <input class="form-control" id="icon" name="icon" type="file" accept="image/png,image/webp,image/jpeg" />
                     </div>
-                    <div class="col-md-6 d-flex align-items-end">
+                    <div class="md:col-6 d-flex align-items-end">
                         @if (!string.IsNullOrWhiteSpace(Model.IconBlobId))
                         {
                             <img class="app-icon" src="/media/@Model.IconBlobId" alt="Repository icon" />
@@ -45,18 +45,18 @@
                 </div>
             </div>
             <div class="card-footer d-flex justify-content-between">
-                <a class="btn btn-outline-secondary" asp-action="Index">Back</a>
-                <button class="btn btn-primary" type="submit">Save repository</button>
+                <a class="btn-outline theme-secondary" asp-action="Index">Back</a>
+                <button class="btn-solid theme-primary" type="submit">Save repository</button>
             </div>
         </div>
     </div>
-    <div class="col-lg-4">
+    <div class="lg:col-4">
         <div class="card">
             <div class="card-body">
                 <h2 class="h6">Signing certificate</h2>
-                <p class="small text-body-secondary text-break font-monospace mb-2">@Model.Fingerprint</p>
-                <p class="small text-body-secondary mb-0">Back up the signing key. Losing it prevents existing F-Droid clients from accepting updates.</p>
-                <a class="btn btn-sm btn-outline-secondary mt-3" asp-action="Signing">Signing key</a>
+                <p class="small fg-secondary text-break font-monospace mb-2">@Model.Fingerprint</p>
+                <p class="small fg-secondary mb-0">Back up the signing key. Losing it prevents existing F-Droid clients from accepting updates.</p>
+                <a class="btn-outline theme-secondary btn-sm mt-3" asp-action="Signing">Signing key</a>
             </div>
         </div>
     </div>
