@@ -4,6 +4,41 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - netfds</title>
+    <script>
+        (() => {
+            const root = document.documentElement;
+            const storageKey = 'netfds-theme';
+            const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+            const getPreference = () => {
+                let saved = null;
+                try {
+                    saved = localStorage.getItem(storageKey);
+                } catch {
+                    // Storage can be unavailable in some privacy modes; fall back to system.
+                }
+                return saved === 'light' || saved === 'dark' ? saved : 'system';
+            };
+            const setPreference = (preference) => {
+                try {
+                    if (preference === 'system') {
+                        localStorage.removeItem(storageKey);
+                    } else {
+                        localStorage.setItem(storageKey, preference);
+                    }
+                } catch {
+                    // Ignore storage failures; the theme still applies for this page.
+                }
+            };
+            const apply = () => {
+                const preference = getPreference();
+                const dark = preference === 'dark' || (preference === 'system' && systemDark.matches);
+                root.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
+            };
+            apply();
+            systemDark.addEventListener('change', apply);
+            window.netfdsTheme = { apply, getPreference, setPreference };
+        })();
+    </script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/netfds.styles.css" asp-append-version="true" />
@@ -29,7 +64,8 @@
                     <ul class="navbar-nav md:align-items-center gap-2">
                         <li class="nav-item"><a class="nav-link" asp-controller="Admin" asp-action="Index">Admin</a></li>
                         <li class="nav-item">
-                            <button id="themeToggle" class="btn-outline theme-secondary btn-sm" type="button">Dark</button>
+                            <button id="themeToggle" class="btn-outline theme-secondary btn-sm" type="button"
+                                    aria-label="Switch theme">Light</button>
                         </li>
                     </ul>
                 </div>
@@ -57,19 +93,21 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" type="module"></script>
     <script>
         (() => {
-            const root = document.documentElement;
+            const theme = window.netfdsTheme;
             const button = document.getElementById('themeToggle');
-            const saved = localStorage.getItem('netfds-theme');
-            if (saved) root.setAttribute('data-bs-theme', saved);
+            if (!theme || !button) return;
+            const next = { system: 'light', light: 'dark', dark: 'system' };
+            const labels = { system: 'System', light: 'Light', dark: 'Dark' };
             const sync = () => {
-                const dark = root.getAttribute('data-bs-theme') === 'dark';
-                if (button) button.textContent = dark ? 'Light' : 'Dark';
+                const target = next[theme.getPreference()];
+                button.textContent = labels[target];
+                button.setAttribute('aria-label', `Switch to ${labels[target].toLowerCase()} theme`);
             };
             sync();
-            button?.addEventListener('click', () => {
-                const next = root.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
-                root.setAttribute('data-bs-theme', next);
-                localStorage.setItem('netfds-theme', next);
+            button.addEventListener('click', () => {
+                const target = next[theme.getPreference()];
+                theme.setPreference(target);
+                theme.apply();
                 sync();
             });
         })();
