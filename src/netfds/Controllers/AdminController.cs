@@ -8,8 +8,10 @@ using Netfds.Auth;
 using Netfds.Core.Abstractions;
 using Netfds.Core.Configuration;
 using Netfds.Core.Domain;
+using Netfds.Core.Models;
 using Netfds.Infrastructure.Data;
 using netfds.Models;
+using System.Text.Json;
 
 namespace netfds.Controllers;
 
@@ -80,7 +82,27 @@ public sealed class AdminController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
+        var authentication = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        if (UseOidc && !string.IsNullOrWhiteSpace(Auth.Oidc.LogoutUrl))
+        {
+            var target = Auth.Oidc.LogoutUrl.Trim();
+            var idToken = authentication.Properties?.GetTokenValue("id_token");
+            if (!string.IsNullOrWhiteSpace(idToken))
+            {
+                target = AppendQueryParameter(target, "id_token_hint", idToken);
+            }
+
+            var redirect = Url.Action("Index", "Home", null, Request.Scheme) ?? "/";
+            target = AppendQueryParameter(target, "post_logout_redirect_uri", redirect);
+            if (!string.IsNullOrWhiteSpace(Auth.Oidc.ClientId))
+            {
+                target = AppendQueryParameter(target, "client_id", Auth.Oidc.ClientId);
+            }
+
+            return Redirect(target);
+        }
+
         return Redirect("/");
     }
 
@@ -115,6 +137,7 @@ public sealed class AdminController(
             PublishedAppCount = await appQuery.CountAsync(x => x.IsPublished),
             VersionCount = await db.AppVersions.CountAsync(x => x.App!.RepositoryId == repository.Id),
             DraftVersionCount = await db.AppVersions.CountAsync(x => x.App!.RepositoryId == repository.Id && x.IsDraft),
+            SourceCount = await db.ImportSources.CountAsync(x => x.RepositoryId == repository.Id),
             RecentApps = recentApps,
             LastSnapshot = await db.RepositorySnapshots
                 .AsNoTracking()
@@ -130,7 +153,7 @@ public sealed class AdminController(
         var repository = await DefaultRepositoryAsync();
         if (repository is null)
         {
-            return View(new List<App>());
+            return View(new AdminAppsViewModel { Query = q });
         }
 
         var query = db.Apps.AsNoTracking().Where(x => x.RepositoryId == repository.Id);
@@ -140,8 +163,23 @@ public sealed class AdminController(
             query = query.Where(x => EF.Functions.Like(x.DefaultName, term) || EF.Functions.Like(x.PackageName, term));
         }
 
-        ViewBag.Query = q;
-        return View(await query.OrderBy(x => x.DefaultName).ToListAsync());
+        var apps = await query
+            .OrderBy(x => x.DefaultName)
+            .Select(x => new AdminAppRow
+            {
+                Id = x.Id,
+                Name = x.DefaultName,
+                PackageName = x.PackageName,
+                IconBlobId = x.IconBlobId,
+                IsPublished = x.IsPublished,
+                UpdatedAt = x.UpdatedAt,
+                VersionCount = x.Versions.Count,
+                PublishedVersionCount = x.Versions.Count(v => v.IsPublished),
+                SourceCount = db.ImportSources.Count(s => s.AppId == x.Id || s.Id == x.ImportSourceId),
+            })
+            .ToListAsync();
+
+        return View(new AdminAppsViewModel { Query = q, Apps = apps });
     }
 
     [HttpGet("apps/{id:guid}")]
@@ -163,7 +201,12 @@ public sealed class AdminController(
             return NotFound();
         }
 
-        return View(ToEditModel(app, repository));
+        var sources = await db.ImportSources.AsNoTracking()
+            .Where(x => x.RepositoryId == repository.Id && (x.AppId == app.Id || x.Id == app.ImportSourceId))
+            .OrderBy(x => x.Name)
+            .ToListAsync();
+
+        return View(ToEditModel(app, repository, sources));
     }
 
     [HttpPost("apps/{id:guid}")]
@@ -252,6 +295,25 @@ public sealed class AdminController(
 
         TempData["Message"] = "App saved.";
         return RedirectToAction(nameof(App), new { id });
+    }
+
+    [HttpPost("apps/{id:guid}/delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteApp(Guid id)
+    {
+        var app = await db.Apps.SingleOrDefaultAsync(x => x.Id == id);
+        if (app is null)
+        {
+            return NotFound();
+        }
+
+        var name = app.DefaultName;
+        db.Apps.Remove(app);
+        await db.SaveChangesAsync();
+        await audit.RecordAsync("app.delete", $"Deleted {app.PackageName}", "App", id.ToString());
+        await publisher.PublishAsync(app.RepositoryId, "admin-delete-app");
+        TempData["Message"] = $"Deleted {name}.";
+        return RedirectToAction(nameof(Apps));
     }
 
     [HttpGet("upload")]
@@ -376,13 +438,16 @@ public sealed class AdminController(
         return RedirectToAction(nameof(Signing));
     }
 
-    [HttpGet("repo/{id:guid}")]
-    public async Task<IActionResult> Repo(Guid id)
+    [HttpGet("repo/{id:guid?}")]
+    public async Task<IActionResult> Repo(Guid? id)
     {
-        var repository = await db.Repositories
+        var query = db.Repositories
             .AsNoTracking()
             .Include(x => x.Mirrors)
-            .SingleOrDefaultAsync(x => x.Id == id);
+            .AsQueryable();
+        var repository = id is null
+            ? await query.SingleOrDefaultAsync(x => x.IsDefault && x.IsEnabled)
+            : await query.SingleOrDefaultAsync(x => x.Id == id);
         if (repository is null)
         {
             return NotFound();
@@ -460,20 +525,57 @@ public sealed class AdminController(
         });
     }
 
+    [HttpPost("jobs/{id:guid}/delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteJob(Guid id)
+    {
+        var job = await db.BackgroundJobs.SingleOrDefaultAsync(x => x.Id == id);
+        if (job is not null)
+        {
+            db.BackgroundJobs.Remove(job);
+            await db.SaveChangesAsync();
+            await audit.RecordAsync("job.delete", $"Deleted {job.Type} job", "BackgroundJob", id.ToString());
+        }
+
+        TempData["Message"] = "Job deleted.";
+        return RedirectToAction(nameof(Jobs));
+    }
+
     [HttpGet("sources")]
-    public async Task<IActionResult> Sources()
+    public async Task<IActionResult> Sources(Guid? appId)
     {
         var repository = await DefaultRepositoryAsync();
+        if (repository is null)
+        {
+            return View(new SourcesViewModel());
+        }
+
+        App? appFilter = null;
+        var query = db.ImportSources.AsNoTracking().Where(x => x.RepositoryId == repository.Id);
+        if (appId is not null)
+        {
+            appFilter = await db.Apps.AsNoTracking()
+                .SingleOrDefaultAsync(x => x.Id == appId && x.RepositoryId == repository.Id);
+            if (appFilter is null)
+            {
+                return NotFound();
+            }
+
+            query = query.Where(x => x.AppId == appId || x.Id == appFilter.ImportSourceId);
+        }
+
+        var sources = await query.OrderBy(x => x.Name).ToListAsync();
+        var appIds = sources.Where(x => x.AppId is not null).Select(x => x.AppId!.Value).Distinct().ToList();
+        var apps = await db.Apps.AsNoTracking()
+            .Where(x => appIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id);
+
         return View(new SourcesViewModel
         {
             Repository = repository,
-            Sources = repository is null
-                ? []
-                : await db.ImportSources
-                    .AsNoTracking()
-                    .Where(x => x.RepositoryId == repository.Id)
-                    .OrderBy(x => x.Name)
-                    .ToListAsync(),
+            AppFilter = appFilter?.Id,
+            AppFilterName = appFilter?.DefaultName,
+            Sources = sources.Select(x => ToSourceRow(x, x.AppId is { } id && apps.TryGetValue(id, out var app) ? app : null)).ToList(),
         });
     }
 
@@ -493,7 +595,7 @@ public sealed class AdminController(
 
         if (id is null)
         {
-            return View(new SourceEditViewModel { Apps = apps, IsEnabled = true, AutoPublish = true });
+            return View(new SourceEditViewModel { Apps = apps, IsEnabled = true, AutoPublish = true, RepositoryId = repository.Id });
         }
 
         var source = await db.ImportSources.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.RepositoryId == repository.Id);
@@ -505,12 +607,14 @@ public sealed class AdminController(
         var model = new SourceEditViewModel
         {
             Id = source.Id,
+            RepositoryId = repository.Id,
             Type = source.Type,
             Name = source.Name,
             AutoPublish = source.AutoPublish,
             IsEnabled = source.IsEnabled,
             IntervalMinutes = source.IntervalMinutes,
             AppId = source.AppId,
+            AppName = source.AppId is { } appId ? apps.FirstOrDefault(x => x.Id == appId)?.DefaultName : null,
             Apps = apps,
         };
 
@@ -564,6 +668,7 @@ public sealed class AdminController(
         if (!ModelState.IsValid)
         {
             model.Apps = await db.Apps.AsNoTracking().Where(x => x.RepositoryId == repository.Id).OrderBy(x => x.DefaultName).ToListAsync();
+            model.AppName = model.AppId is { } appId ? model.Apps.FirstOrDefault(x => x.Id == appId)?.DefaultName : null;
             return View("Source", model);
         }
 
@@ -657,8 +762,11 @@ public sealed class AdminController(
         var source = await db.ImportSources.SingleOrDefaultAsync(x => x.Id == id);
         if (source is not null)
         {
+            var name = source.Name;
             db.ImportSources.Remove(source);
             await db.SaveChangesAsync();
+            await audit.RecordAsync("source.delete", $"Deleted import source {name}", "ImportSource", id.ToString());
+            TempData["Message"] = $"Deleted import source {name}.";
         }
 
         return RedirectToAction(nameof(Sources));
@@ -697,6 +805,38 @@ public sealed class AdminController(
         await db.SaveChangesAsync();
         await publisher.PublishAsync(version.App.RepositoryId, "admin-version");
         return RedirectToAction(nameof(App), new { id = version.AppId });
+    }
+
+    [HttpPost("versions/{id:guid}/delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteVersion(Guid id)
+    {
+        var version = await db.AppVersions.Include(x => x.App).SingleOrDefaultAsync(x => x.Id == id);
+        if (version?.App is null)
+        {
+            return NotFound();
+        }
+
+        var app = version.App;
+        var label = $"{version.VersionName} ({version.VersionCode})";
+        db.AppVersions.Remove(version);
+        if (version.IsPublished)
+        {
+            var hasPublishedVersions = await db.AppVersions
+                .AnyAsync(x => x.AppId == app.Id && x.Id != id && x.IsPublished);
+            if (!hasPublishedVersions)
+            {
+                app.IsPublished = false;
+            }
+
+            app.LastUpdated = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        }
+
+        await db.SaveChangesAsync();
+        await audit.RecordAsync("version.delete", $"Deleted {app.PackageName} {label}", "AppVersion", id.ToString());
+        await publisher.PublishAsync(app.RepositoryId, "admin-delete-version");
+        TempData["Message"] = $"Deleted version {label}.";
+        return RedirectToAction(nameof(App), new { id = app.Id });
     }
 
     private Task EnqueueSourceAsync(ImportSource source, int priority = 0)
@@ -740,12 +880,14 @@ public sealed class AdminController(
         await db.SaveChangesAsync();
     }
 
-    private static AppEditViewModel ToEditModel(App app, Repository repository)
+    private static AppEditViewModel ToEditModel(App app, Repository repository, IReadOnlyList<ImportSource> sources)
     {
         return new AppEditViewModel
         {
             Id = app.Id,
+            RepositoryId = repository.Id,
             PackageName = app.PackageName,
+            IconBlobId = app.IconBlobId,
             Name = app.DefaultName,
             Summary = LocalizedText.Resolve(app.SummaryJson, "en-US") ?? string.Empty,
             Description = LocalizedText.Resolve(app.DescriptionJson, "en-US") ?? string.Empty,
@@ -763,7 +905,70 @@ public sealed class AdminController(
             IsPublished = app.IsPublished,
             Versions = app.Versions.OrderByDescending(x => x.VersionCode).ToList(),
             AvailableCategories = repository.Categories.OrderBy(x => x.Key).ToList(),
+            ImportSources = sources,
         };
+    }
+
+    private static AdminSourceRow ToSourceRow(ImportSource source, App? app)
+    {
+        string? upstreamLabel = null;
+        string? upstreamUrl = null;
+        if (source.Type == ImportSourceType.MirrorRepo)
+        {
+            var config = Deserialize<MirrorSourceConfig>(source.ConfigJson);
+            if (!string.IsNullOrWhiteSpace(config?.Url))
+            {
+                upstreamUrl = config.Url;
+                upstreamLabel = Uri.TryCreate(config.Url, UriKind.Absolute, out var uri) ? uri.Host : "Remote repository";
+            }
+        }
+        else
+        {
+            var config = Deserialize<GitHubSourceConfig>(source.ConfigJson);
+            if (!string.IsNullOrWhiteSpace(config?.Owner) && !string.IsNullOrWhiteSpace(config.Repository))
+            {
+                upstreamLabel = $"{config.Owner}/{config.Repository}";
+                upstreamUrl = $"https://github.com/{config.Owner}/{config.Repository}";
+            }
+        }
+
+        return new AdminSourceRow
+        {
+            Id = source.Id,
+            Name = source.Name,
+            Type = source.Type,
+            IntervalMinutes = source.IntervalMinutes,
+            LastRunAt = source.LastRunAt,
+            IsEnabled = source.IsEnabled,
+            AppId = source.AppId,
+            AppName = app?.DefaultName,
+            AppPackageName = app?.PackageName,
+            UpstreamLabel = upstreamLabel,
+            UpstreamUrl = upstreamUrl,
+        };
+    }
+
+    private static T? Deserialize<T>(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<T>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        }
+        catch (JsonException)
+        {
+            return default;
+        }
+    }
+
+    private static string AppendQueryParameter(string url, string name, string value)
+    {
+        if (url.Contains($"{name}=", StringComparison.OrdinalIgnoreCase))
+        {
+            return url;
+        }
+
+        var separator = url.Contains('?') ? '&' : '?';
+        return $"{url}{separator}{name}={Uri.EscapeDataString(value)}";
     }
 
     private static string SetLocalized(string? json, string locale, string value)

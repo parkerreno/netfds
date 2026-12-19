@@ -1,47 +1,100 @@
 @model SourcesViewModel
 @{
     ViewData["Title"] = "Import sources";
+    ViewData["RepositoryId"] = Model.Repository?.Id;
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+<div class="admin-page-header">
     <div>
-        <h1 class="h3 mb-1">Import sources</h1>
-        <p class="fg-secondary mb-0">Watch GitHub releases for new APKs.</p>
+        <h1 class="h3">Import sources</h1>
+        <p class="fg-secondary mb-0">Watch GitHub releases and F-Droid repositories for new APKs.</p>
     </div>
-    <div class="d-flex gap-2">
+    <div class="admin-page-actions">
+        @if (Model.AppFilter is not null)
+        {
+            <a class="btn-outline theme-secondary" asp-action="Sources">Show all sources</a>
+        }
         <a class="btn-solid theme-primary" asp-action="Source">Add source</a>
-        <a class="btn-outline theme-secondary" asp-action="Index">Dashboard</a>
     </div>
 </div>
 
+@if (Model.AppFilter is not null)
+{
+    <div class="alert theme-info d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <span>Showing sources bound to <a asp-action="App" asp-route-id="@Model.AppFilter"><strong>@Model.AppFilterName</strong></a>.</span>
+        <a asp-action="Sources">Clear filter</a>
+    </div>
+}
+
 @if (Model.Sources.Count == 0)
 {
-    <div class="alert theme-secondary">No sources yet. Add a GitHub repository to watch for releases.</div>
+    <div class="admin-empty">
+        @if (Model.AppFilter is not null)
+        {
+            <p class="mb-2">No import sources are bound to this app yet.</p>
+            <a class="btn-solid theme-primary" asp-action="Source">Add a source</a>
+        }
+        else
+        {
+            <p class="mb-2">No sources yet. Add a GitHub repository or F-Droid mirror to import releases automatically.</p>
+            <a class="btn-solid theme-primary" asp-action="Source">Add your first source</a>
+        }
+    </div>
 }
 else
 {
     <div class="table-responsive">
         <table class="table align-middle">
-            <thead><tr><th>Name</th><th>Type</th><th>Schedule</th><th>Last run</th><th>Status</th><th></th></tr></thead>
+            <thead>
+                <tr>
+                    <th>Source</th>
+                    <th>App</th>
+                    <th>Schedule</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
             <tbody>
                 @foreach (var source in Model.Sources)
                 {
                     <tr>
                         <td>
-                            <div class="fw-semibold">@source.Name</div>
-                            <div class="small fg-secondary text-break">@source.ConfigJson</div>
+                            <a class="admin-list-title" asp-action="Source" asp-route-id="@source.Id">@source.Name</a>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="badge theme-secondary">@(source.Type == ImportSourceType.GitHubRelease ? "GitHub releases" : "F-Droid mirror")</span>
+                                @if (!string.IsNullOrWhiteSpace(source.UpstreamUrl))
+                                {
+                                    <a class="small" href="@source.UpstreamUrl" target="_blank" rel="noopener noreferrer">@source.UpstreamLabel</a>
+                                }
+                            </div>
                         </td>
-                        <td>@source.Type</td>
-                        <td>@source.IntervalMinutes min</td>
-                        <td>@(source.LastRunAt?.LocalDateTime.ToString("u") ?? "Never")</td>
+                        <td>
+                            @if (source.AppId is not null)
+                            {
+                                <a asp-action="App" asp-route-id="@source.AppId">@source.AppName</a>
+                                <div class="admin-meta"><code>@source.AppPackageName</code></div>
+                            }
+                            else
+                            {
+                                <span class="fg-secondary small">Any package</span>
+                            }
+                        </td>
+                        <td>
+                            <div>Every @source.IntervalMinutes min</div>
+                            <div class="admin-meta">Last run: @(source.LastRunAt?.LocalDateTime.ToString("u") ?? "never")</div>
+                        </td>
                         <td><span class="badge @(source.IsEnabled ? "theme-success" : "theme-secondary")">@(source.IsEnabled ? "enabled" : "disabled")</span></td>
-                        <td class="text-end">
-                            <div class="d-flex justify-content-end gap-2">
+                        <td>
+                            <div class="admin-table-actions">
                                 <form method="post" asp-action="RunSource" asp-route-id="@source.Id">
                                     @Html.AntiForgeryToken()
                                     <button class="btn-outline theme-primary btn-sm" type="submit">Run now</button>
                                 </form>
                                 <a class="btn-outline theme-secondary btn-sm" asp-action="Source" asp-route-id="@source.Id">Edit</a>
+                                <form method="post" asp-action="DeleteSource" asp-route-id="@source.Id" onsubmit="return confirm('Delete this import source? This cannot be undone.');">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn-outline theme-danger btn-sm" type="submit">Delete</button>
+                                </form>
                             </div>
                         </td>
                     </tr>

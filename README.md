@@ -14,7 +14,7 @@ netfds publishes the files the official F-Droid client expects (`entry.jar`, sig
 - F-Droid-compatible signed repository (`entry.jar` + `index-v2.json`)
 - Multi-repository support with a default repository at `/fdroid/repo`
 - Public web UI: search, categories, app details, screenshots, versions, downloads, add-to-F-Droid QR/deep link
-- Admin UI: APK upload, app/version metadata, graphics, publishing, repository settings
+- Admin UI: dashboard, APK upload, app/version metadata, graphics, publishing, import sources, jobs, audit log and repository settings
 - OIDC admin login, with an environment-configured admin username/password fallback
 - GitHub release watcher with optional token, asset globs, prerelease handling and beta-channel tagging, ETag caching and draft/auto-publish modes
 - Mirror import from other F-Droid repositories (signed index verification, selective packages, provenance)
@@ -69,7 +69,7 @@ Key settings:
 - **Oidc** requires OIDC.
 - **Password** forces the env-configured admin account (useful as an emergency fallback).
 
-OIDC settings: `AUTH__OIDC__AUTHORITY`, `AUTH__OIDC__CLIENT_ID`, `AUTH__OIDC__CLIENT_SECRET`, `AUTH__OIDC__ADMIN_EMAILS__0`. Register `<public base URL>/signin-oidc` as the redirect URI with your provider, for example `https://fdroid.example.org/signin-oidc`. Behind a reverse proxy, forward `X-Forwarded-Proto` and `X-Forwarded-Host` so the generated callback URL uses the public scheme and host.
+OIDC settings: `AUTH__OIDC__AUTHORITY`, `AUTH__OIDC__CLIENT_ID`, `AUTH__OIDC__CLIENT_SECRET`, `AUTH__OIDC__ADMIN_EMAILS__0`. Register `<public base URL>/signin-oidc` as the redirect URI with your provider, for example `https://fdroid.example.org/signin-oidc`. Set `AUTH__OIDC__LOGOUT_URL` to the provider's RP-initiated logout endpoint so the admin **Sign out** button also ends the identity-provider session. Behind a reverse proxy, forward `X-Forwarded-Proto` and `X-Forwarded-Host` so the generated callback URL uses the public scheme and host.
 
 Password fallback: `AUTH__ADMIN__USERNAME`, `AUTH__ADMIN__PASSWORD` (or `AUTH__ADMIN__PASSWORD_HASH`). Passwords are compared in constant time and login is rate-limited.
 
@@ -118,13 +118,13 @@ docker pull ghcr.io/parkerreno/netfds:latest
 
 ### GitHub releases
 
-Admin → **Import sources** → **Add source**. Choose **GitHubRelease**, enter `owner/repository`, an asset glob such as `*.apk`, and whether imports should auto-publish. A token is optional but recommended and can be supplied through `GITHUB__TOKEN`.
+Admin → **Import sources** → **Add source**. Choose **GitHub releases**, enter `owner/repository`, an asset glob such as `*.apk`, and whether imports should auto-publish. A token is optional but recommended and can be supplied through `GITHUB__TOKEN`.
 
 Enable **Include prereleases** to import GitHub releases marked as prereleases. Enable **Treat prereleases as beta** as well to tag those imports with the F-Droid `Beta` release channel; clients then hide them unless the user allows beta updates. Prereleases imported before this option is enabled are retagged on the next run. Channel keys are matched case-insensitively and normalized to `Beta`, which is the key the official client compares against.
 
 ### Mirror another F-Droid repository
 
-Admin → **Import sources** → **Add source**. Choose **MirrorRepo**, enter the remote repository URL (for example `https://microg.org/fdroid/repo`), optionally the expected fingerprint, and package names. netfds verifies the remote `entry.jar`, downloads and checks the index/APKs, imports selected metadata and graphics, and re-signs its own index.
+Admin → **Import sources** → **Add source**. Choose **F-Droid mirror**, enter the remote repository URL (for example `https://microg.org/fdroid/repo`), optionally the expected fingerprint, and package names. netfds verifies the remote `entry.jar`, downloads and checks the index/APKs, imports selected metadata and graphics, and re-signs its own index.
 
 ## Development notes
 

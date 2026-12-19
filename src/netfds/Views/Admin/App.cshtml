@@ -1,129 +1,184 @@
 @model AppEditViewModel
 @{
     ViewData["Title"] = Model.Name;
+    ViewData["AdminParentAction"] = "Apps";
+    ViewData["AdminParentTitle"] = "Apps";
+    ViewData["AdminNav"] = "apps";
+    ViewData["RepositoryId"] = Model.RepositoryId;
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-    <div>
-        <h1 class="h3 mb-1">@Model.Name</h1>
-        <div class="fg-secondary"><code>@Model.PackageName</code></div>
+<div class="admin-page-header">
+    <div class="d-flex align-items-center gap-3">
+        @if (!string.IsNullOrWhiteSpace(Model.IconBlobId))
+        {
+            <img class="app-icon" src="/media/@Model.IconBlobId" alt="" />
+        }
+        else
+        {
+            <span class="app-icon app-icon-placeholder">@(string.IsNullOrEmpty(Model.Name) ? "?" : Model.Name[..1].ToUpperInvariant())</span>
+        }
+        <div class="min-w-0">
+            <h1 class="h3">@Model.Name</h1>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <code>@Model.PackageName</code>
+                <span class="badge @(Model.IsPublished ? "theme-success" : "theme-secondary")">@(Model.IsPublished ? "published" : "draft")</span>
+            </div>
+        </div>
     </div>
-    <a class="btn-outline theme-secondary" asp-action="Apps">Back to apps</a>
+    <div class="admin-page-actions">
+        @if (Model.IsPublished)
+        {
+            <a class="btn-outline theme-secondary" asp-controller="Home" asp-action="Details" asp-route-id="@Model.PackageName">View listing</a>
+        }
+        <a class="btn-solid theme-primary" asp-action="Upload">Upload APK</a>
+    </div>
 </div>
 
 <div class="row g-4">
     <div class="lg:col-8">
         <form method="post" asp-action="SaveApp" asp-route-id="@Model.Id" enctype="multipart/form-data">
-        @Html.AntiForgeryToken()
-        <div class="card">
-            <div class="card-body">
-                <div asp-validation-summary="All" class="fg-danger small mb-2"></div>
-                <div class="row g-3">
-                    <div class="md:col-8">
-                        <label class="form-label" asp-for="Name">Name</label>
-                        <input class="form-control" asp-for="Name" />
-                    </div>
-                    <div class="md:col-4 d-flex align-items-end">
-                        <div class="form-field">
-                            <input class="check" asp-for="IsPublished" />
-                            <label asp-for="IsPublished">Published</label>
+            @Html.AntiForgeryToken()
+            <div class="card">
+                <div class="card-body">
+                    <div asp-validation-summary="All" class="fg-danger small mb-2"></div>
+
+                    <div class="admin-form-section">
+                        <div class="admin-form-section-title">App details</div>
+                        <div class="row g-3">
+                            <div class="md:col-8">
+                                <label class="form-label" asp-for="Name">Name</label>
+                                <input class="form-control" asp-for="Name" />
+                            </div>
+                            <div class="md:col-4 d-flex align-items-end">
+                                <div class="form-field">
+                                    <input class="check" asp-for="IsPublished" />
+                                    <label asp-for="IsPublished">Published</label>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" asp-for="Summary">Summary</label>
+                                <input class="form-control" asp-for="Summary" maxlength="200" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" asp-for="Description">Description</label>
+                                <textarea class="form-control" asp-for="Description" rows="8"></textarea>
+                                <div class="form-text">Plain text; line breaks are preserved.</div>
+                            </div>
                         </div>
                     </div>
-                    <div class="col-12">
-                        <label class="form-label" asp-for="Summary">Summary</label>
-                        <input class="form-control" asp-for="Summary" maxlength="200" />
+
+                    <div class="admin-form-section">
+                        <div class="admin-form-section-title">Links &amp; metadata</div>
+                        <div class="row g-3">
+                            <div class="md:col-6">
+                                <label class="form-label" asp-for="License">License</label>
+                                <input class="form-control" asp-for="License" />
+                            </div>
+                            <div class="md:col-6">
+                                <label class="form-label" asp-for="Categories">Categories</label>
+                                <input class="form-control" asp-for="Categories" />
+                                <div class="form-text">Comma-separated. Available: @string.Join(", ", Model.AvailableCategories.Select(x => x.Key))</div>
+                            </div>
+                            <div class="md:col-6">
+                                <label class="form-label" asp-for="SourceCode">Source code</label>
+                                <input class="form-control" asp-for="SourceCode" />
+                            </div>
+                            <div class="md:col-6">
+                                <label class="form-label" asp-for="IssueTracker">Issue tracker</label>
+                                <input class="form-control" asp-for="IssueTracker" />
+                            </div>
+                            <div class="md:col-6">
+                                <label class="form-label" asp-for="Changelog">Changelog URL</label>
+                                <input class="form-control" asp-for="Changelog" />
+                            </div>
+                            <div class="md:col-6">
+                                <label class="form-label" asp-for="WebSite">Website</label>
+                                <input class="form-control" asp-for="WebSite" />
+                            </div>
+                            <div class="md:col-6">
+                                <label class="form-label" asp-for="PreferredSigner">Preferred signer</label>
+                                <input class="form-control font-monospace" asp-for="PreferredSigner" />
+                            </div>
+                        </div>
                     </div>
-                    <div class="col-12">
-                        <label class="form-label" asp-for="Description">Description</label>
-                        <textarea class="form-control" asp-for="Description" rows="8"></textarea>
-                        <div class="form-text">Plain text; line breaks are preserved.</div>
+
+                    <div class="admin-form-section">
+                        <div class="admin-form-section-title">Author</div>
+                        <div class="row g-3">
+                            <div class="md:col-4">
+                                <label class="form-label" asp-for="AuthorName">Author</label>
+                                <input class="form-control" asp-for="AuthorName" />
+                            </div>
+                            <div class="md:col-4">
+                                <label class="form-label" asp-for="AuthorEmail">Author email</label>
+                                <input class="form-control" asp-for="AuthorEmail" />
+                            </div>
+                            <div class="md:col-4">
+                                <label class="form-label" asp-for="AuthorWebSite">Author website</label>
+                                <input class="form-control" asp-for="AuthorWebSite" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" asp-for="Donate">Donation links</label>
+                                <textarea class="form-control" asp-for="Donate" rows="2"></textarea>
+                            </div>
+                        </div>
                     </div>
-                    <div class="md:col-6">
-                        <label class="form-label" asp-for="License">License</label>
-                        <input class="form-control" asp-for="License" />
-                    </div>
-                    <div class="md:col-6">
-                        <label class="form-label" asp-for="Categories">Categories</label>
-                        <input class="form-control" asp-for="Categories" />
-                        <div class="form-text">Comma-separated. Available: @string.Join(", ", Model.AvailableCategories.Select(x => x.Key))</div>
-                    </div>
-                    <div class="md:col-6">
-                        <label class="form-label" asp-for="SourceCode">Source code</label>
-                        <input class="form-control" asp-for="SourceCode" />
-                    </div>
-                    <div class="md:col-6">
-                        <label class="form-label" asp-for="IssueTracker">Issue tracker</label>
-                        <input class="form-control" asp-for="IssueTracker" />
-                    </div>
-                    <div class="md:col-6">
-                        <label class="form-label" asp-for="Changelog">Changelog URL</label>
-                        <input class="form-control" asp-for="Changelog" />
-                    </div>
-                    <div class="md:col-6">
-                        <label class="form-label" asp-for="WebSite">Website</label>
-                        <input class="form-control" asp-for="WebSite" />
-                    </div>
-                    <div class="md:col-4">
-                        <label class="form-label" asp-for="AuthorName">Author</label>
-                        <input class="form-control" asp-for="AuthorName" />
-                    </div>
-                    <div class="md:col-4">
-                        <label class="form-label" asp-for="AuthorEmail">Author email</label>
-                        <input class="form-control" asp-for="AuthorEmail" />
-                    </div>
-                    <div class="md:col-4">
-                        <label class="form-label" asp-for="AuthorWebSite">Author website</label>
-                        <input class="form-control" asp-for="AuthorWebSite" />
-                    </div>
-                    <div class="md:col-6">
-                        <label class="form-label" asp-for="Donate">Donation links</label>
-                        <textarea class="form-control" asp-for="Donate" rows="2"></textarea>
-                    </div>
-                    <div class="md:col-6">
-                        <label class="form-label" asp-for="PreferredSigner">Preferred signer</label>
-                        <input class="form-control font-monospace" asp-for="PreferredSigner" />
-                    </div>
-                    <div class="md:col-4">
-                        <label class="form-label" for="icon">App icon</label>
-                        <input class="form-control" id="icon" name="icon" type="file" accept="image/*" />
-                    </div>
-                    <div class="md:col-4">
-                        <label class="form-label" for="featureGraphic">Feature graphic</label>
-                        <input class="form-control" id="featureGraphic" name="featureGraphic" type="file" accept="image/*" />
-                    </div>
-                    <div class="md:col-4">
-                        <label class="form-label" for="screenshots">Screenshots</label>
-                        <input class="form-control" id="screenshots" name="screenshots" type="file" accept="image/*" multiple />
+
+                    <div class="admin-form-section">
+                        <div class="admin-form-section-title">Media</div>
+                        <div class="row g-3">
+                            <div class="md:col-4">
+                                <label class="form-label" for="icon">App icon</label>
+                                <input class="form-control" id="icon" name="icon" type="file" accept="image/*" />
+                            </div>
+                            <div class="md:col-4">
+                                <label class="form-label" for="featureGraphic">Feature graphic</label>
+                                <input class="form-control" id="featureGraphic" name="featureGraphic" type="file" accept="image/*" />
+                            </div>
+                            <div class="md:col-4">
+                                <label class="form-label" for="screenshots">Screenshots</label>
+                                <input class="form-control" id="screenshots" name="screenshots" type="file" accept="image/*" multiple />
+                            </div>
+                        </div>
                     </div>
                 </div>
+                <div class="card-footer d-flex justify-content-between gap-2">
+                    <a class="btn-outline theme-secondary" asp-action="Apps">Back to apps</a>
+                    <button class="btn-solid theme-primary" type="submit">Save app</button>
+                </div>
             </div>
-            <div class="card-footer d-flex justify-content-end gap-2">
-                <button class="btn-solid theme-primary" type="submit">Save app</button>
-            </div>
-        </div>
         </form>
     </div>
 
     <div class="lg:col-4">
-        <div class="card">
+        <div class="card mb-4">
             <div class="card-body">
-                <h2 class="h5">Versions</h2>
+                <div class="admin-section-title">
+                    <h2 class="h5">Versions</h2>
+                    <span class="badge theme-secondary">@Model.Versions.Count</span>
+                </div>
                 @if (Model.Versions.Count == 0)
                 {
-                    <p class="fg-secondary">No versions yet.</p>
+                    <div class="admin-empty mb-3">No versions yet.</div>
                 }
                 else
                 {
-                    <ul class="list-unstyled mb-0">
+                    <ul class="list-unstyled mb-3">
                         @foreach (var version in Model.Versions)
                         {
                             <li class="border-bottom py-2">
-                                <div class="d-flex justify-content-between gap-2">
-                                    <div>
-                                        <div class="fw-semibold">@version.VersionName <span class="fg-secondary">(@version.VersionCode)</span></div>
-                                        <div class="small fg-secondary">@(version.Size / 1024) KB · @(version.IsPublished ? "published" : "draft")</div>
+                                <div class="admin-version-row">
+                                    <div class="min-w-0">
+                                        <div class="fw-semibold">
+                                            @version.VersionName <span class="fg-secondary">(@version.VersionCode)</span>
+                                        </div>
+                                        <div class="admin-meta">
+                                            @(version.Size / 1024) KB · @version.CreatedAt.LocalDateTime.ToString("yyyy-MM-dd") ·
+                                            <span class="badge @(version.IsPublished ? "theme-success" : "theme-secondary")">@(version.IsPublished ? "published" : "draft")</span>
+                                        </div>
+                                        <div class="admin-meta font-monospace text-break">@version.Sha256</div>
                                     </div>
-                                    <div class="text-end">
+                                    <div class="admin-action-row">
                                         @if (version.IsPublished)
                                         {
                                             <form method="post" asp-action="UnpublishVersion" asp-route-id="@version.Id">
@@ -138,13 +193,60 @@
                                                 <button class="btn-outline theme-primary btn-sm" type="submit">Publish</button>
                                             </form>
                                         }
+                                        <a class="btn-outline theme-secondary btn-sm" href="/media/@version.ApkBlobId" download="@version.FileName">APK</a>
+                                        <form method="post" asp-action="DeleteVersion" asp-route-id="@version.Id" onsubmit="return confirm('Delete this APK version? This cannot be undone.');">
+                                            @Html.AntiForgeryToken()
+                                            <button class="btn-outline theme-danger btn-sm" type="submit">Delete</button>
+                                        </form>
                                     </div>
                                 </div>
                             </li>
                         }
                     </ul>
                 }
-                <a class="btn-outline theme-secondary w-100 mt-3" asp-action="Upload">Upload another APK</a>
+                <a class="btn-outline theme-secondary w-100" asp-action="Upload">Upload another APK</a>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="admin-section-title">
+                    <h2 class="h5">Import sources</h2>
+                    <a class="btn-outline theme-secondary btn-sm" asp-action="Sources" asp-route-appId="@Model.Id">Manage</a>
+                </div>
+                @if (Model.ImportSources.Count == 0)
+                {
+                    <p class="fg-secondary small mb-0">
+                        No import source is bound to this app.
+                        <a asp-action="Sources" asp-route-appId="@Model.Id">Connect a source</a> to import releases automatically.
+                    </p>
+                }
+                else
+                {
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var source in Model.ImportSources)
+                        {
+                            <li class="d-flex align-items-center justify-content-between gap-2 py-2 border-bottom">
+                                <div class="min-w-0">
+                                    <a class="admin-list-title d-block text-truncate" asp-action="Source" asp-route-id="@source.Id">@source.Name</a>
+                                    <span class="admin-meta">@(source.Type == ImportSourceType.GitHubRelease ? "GitHub releases" : "F-Droid mirror") · every @source.IntervalMinutes min</span>
+                                </div>
+                                <span class="badge @(source.IsEnabled ? "theme-success" : "theme-secondary")">@(source.IsEnabled ? "enabled" : "disabled")</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <h2 class="h5">Delete app</h2>
+                <p class="fg-secondary small">Deleting this app removes its versions, screenshots and metadata. This cannot be undone.</p>
+                <form method="post" asp-action="DeleteApp" asp-route-id="@Model.Id" onsubmit="return confirm('Delete this app and all of its versions? This cannot be undone.');">
+                    @Html.AntiForgeryToken()
+                    <button class="btn-outline theme-danger" type="submit">Delete app</button>
+                </form>
             </div>
         </div>
     </div>

@@ -37,6 +37,8 @@ public sealed class OidcOptions
     public string? Authority { get; set; }
     public string? ClientId { get; set; }
     public string? ClientSecret { get; set; }
+    /// <summary>Optional provider end-session URL used by the admin sign-out button.</summary>
+    public string? LogoutUrl { get; set; }
     public string[] Scopes { get; set; } = ["openid", "profile", "email"];
     public string RoleClaimType { get; set; } = "roles";
     public string AdminRole { get; set; } = "netfds-admin";

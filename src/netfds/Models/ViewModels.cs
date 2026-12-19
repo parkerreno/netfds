@@ -56,14 +56,36 @@ public sealed class AdminDashboardViewModel
     public int VersionCount { get; init; }
     public int PublishedAppCount { get; init; }
     public int DraftVersionCount { get; init; }
+    public int SourceCount { get; init; }
     public IReadOnlyList<App> RecentApps { get; init; } = [];
     public RepositorySnapshot? LastSnapshot { get; init; }
+}
+
+public sealed class AdminAppsViewModel
+{
+    public string? Query { get; init; }
+    public IReadOnlyList<AdminAppRow> Apps { get; init; } = [];
+}
+
+public sealed class AdminAppRow
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = string.Empty;
+    public string PackageName { get; init; } = string.Empty;
+    public string? IconBlobId { get; init; }
+    public bool IsPublished { get; init; }
+    public DateTimeOffset UpdatedAt { get; init; }
+    public int VersionCount { get; init; }
+    public int PublishedVersionCount { get; init; }
+    public int SourceCount { get; init; }
 }
 
 public sealed class AppEditViewModel
 {
     public Guid Id { get; set; }
+    public Guid RepositoryId { get; set; }
     public string PackageName { get; set; } = string.Empty;
+    public string? IconBlobId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Summary { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
@@ -81,6 +103,7 @@ public sealed class AppEditViewModel
     public bool IsPublished { get; set; }
     public IReadOnlyList<AppVersion> Versions { get; set; } = [];
     public IReadOnlyList<RepositoryCategory> AvailableCategories { get; set; } = [];
+    public IReadOnlyList<ImportSource> ImportSources { get; set; } = [];
 }
 
 public sealed class LoginViewModel
@@ -143,12 +166,30 @@ public sealed class JobsViewModel
 public sealed class SourcesViewModel
 {
     public Repository? Repository { get; init; }
-    public IReadOnlyList<ImportSource> Sources { get; init; } = [];
+    public IReadOnlyList<AdminSourceRow> Sources { get; init; } = [];
+    public Guid? AppFilter { get; init; }
+    public string? AppFilterName { get; init; }
+}
+
+public sealed class AdminSourceRow
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = string.Empty;
+    public ImportSourceType Type { get; init; }
+    public int IntervalMinutes { get; init; }
+    public DateTimeOffset? LastRunAt { get; init; }
+    public bool IsEnabled { get; init; }
+    public Guid? AppId { get; init; }
+    public string? AppName { get; init; }
+    public string? AppPackageName { get; init; }
+    public string? UpstreamUrl { get; init; }
+    public string? UpstreamLabel { get; init; }
 }
 
 public sealed class SourceEditViewModel
 {
     public Guid? Id { get; set; }
+    public Guid? RepositoryId { get; set; }
     public ImportSourceType Type { get; set; } = ImportSourceType.GitHubRelease;
     public string? Name { get; set; }
     public string? Owner { get; set; }
@@ -165,6 +206,7 @@ public sealed class SourceEditViewModel
     public bool IsEnabled { get; set; } = true;
     public int IntervalMinutes { get; set; } = 360;
     public Guid? AppId { get; set; }
+    public string? AppName { get; set; }
     public IReadOnlyList<App> Apps { get; set; } = [];
 }
 
