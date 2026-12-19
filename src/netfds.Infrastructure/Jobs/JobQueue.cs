@@ -99,7 +99,28 @@ public sealed class JobQueue(NetfdsDbContext db) : IJobQueue
             return;
         }
 
-        job.Status = JobStatus.Succeeded;
+        if (job.Status == JobStatus.Running)
+        {
+            job.Status = JobStatus.Succeeded;
+        }
+
+        job.LeaseUntilMs = null;
+        job.LeaseOwner = null;
+        job.LastError = null;
+        job.UpdatedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task CompleteWithWarningsAsync(Guid jobId, string summary, CancellationToken cancellationToken = default)
+    {
+        var job = await db.BackgroundJobs.SingleOrDefaultAsync(x => x.Id == jobId, cancellationToken);
+        if (job is null)
+        {
+            return;
+        }
+
+        job.Status = JobStatus.CompletedWithWarnings;
+        job.Progress = summary.Length > 2000 ? summary[..2000] : summary;
         job.LeaseUntilMs = null;
         job.LeaseOwner = null;
         job.LastError = null;

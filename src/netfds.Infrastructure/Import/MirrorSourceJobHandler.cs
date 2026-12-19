@@ -145,6 +145,8 @@ public sealed class MirrorSourceJobHandler(
             source.NextRunAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + (source.IntervalMinutes * 60_000L);
             await db.SaveChangesAsync(cancellationToken);
 
+            await jobs.UpdateProgressAsync(job.Id, run.Message!, cancellationToken);
+
             if (source.AutoPublish && run.Imported > 0)
             {
                 await publisher.PublishAsync(source.RepositoryId, "mirror-import", cancellationToken);

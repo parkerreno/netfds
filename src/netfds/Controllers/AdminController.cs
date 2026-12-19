@@ -522,15 +522,57 @@ public sealed class AdminController(
     }
 
     [HttpGet("jobs")]
-    public async Task<IActionResult> Jobs()
+    public async Task<IActionResult> Jobs(Guid? sourceId)
     {
+        ImportSource? sourceFilter = null;
+        var query = db.BackgroundJobs.AsNoTracking();
+        if (sourceId is { } id)
+        {
+            sourceFilter = await db.ImportSources.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
+            if (sourceFilter is null)
+            {
+                return NotFound();
+            }
+
+            var marker = $"\"sourceId\":\"{id:D}\"";
+            query = query.Where(x => x.PayloadJson.Contains(marker));
+        }
+
+        var jobs = await query
+            .OrderByDescending(x => x.UpdatedAtMs)
+            .Take(100)
+            .ToListAsync();
+        var sourceIds = jobs
+            .Select(SourceIdFromPayload)
+            .Where(x => x is not null)
+            .Select(x => x!.Value)
+            .Distinct()
+            .ToList();
+        var sourceNames = await db.ImportSources.AsNoTracking()
+            .Where(x => sourceIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.Name);
+
         return View(new JobsViewModel
         {
-            Jobs = await db.BackgroundJobs
-                .AsNoTracking()
-                .OrderByDescending(x => x.UpdatedAtMs)
-                .Take(100)
-                .ToListAsync(),
+            SourceFilter = sourceFilter?.Id,
+            SourceFilterName = sourceFilter?.Name,
+            Jobs = jobs.Select(job =>
+            {
+                var jobSourceId = SourceIdFromPayload(job);
+                return new AdminJobRow
+                {
+                    Id = job.Id,
+                    Type = job.Type,
+                    Status = job.Status,
+                    Attempts = job.Attempts,
+                    MaxAttempts = job.MaxAttempts,
+                    Progress = job.Progress,
+                    LastError = job.LastError,
+                    UpdatedAtMs = job.UpdatedAtMs,
+                    SourceId = jobSourceId,
+                    SourceName = jobSourceId is { } sid && sourceNames.TryGetValue(sid, out var name) ? name : null,
+                };
+            }).ToList(),
         });
     }
 
@@ -646,6 +688,7 @@ public sealed class AdminController(
             model.Owner = config.Owner;
             model.Repository = config.Repository;
             model.AssetPattern = config.AssetPattern;
+            model.MaxAssetSizeMb = (int)Math.Max(1, Math.Ceiling(config.MaxAssetBytes / (1024d * 1024d)));
             model.IncludePrerelease = config.IncludePrerelease;
             model.TreatPrereleaseAsBeta = config.TreatPrereleaseAsBeta;
         }
@@ -720,6 +763,7 @@ public sealed class AdminController(
                 Owner = model.Owner!.Trim(),
                 Repository = model.Repository!.Trim(),
                 AssetPattern = string.IsNullOrWhiteSpace(model.AssetPattern) ? "*.apk" : model.AssetPattern.Trim(),
+                MaxAssetBytes = (model.MaxAssetSizeMb > 0 ? model.MaxAssetSizeMb : 200) * 1024L * 1024L,
                 IncludePrerelease = model.IncludePrerelease,
                 TreatPrereleaseAsBeta = model.TreatPrereleaseAsBeta,
                 AutoPublish = model.AutoPublish,
@@ -955,6 +999,30 @@ public sealed class AdminController(
             UpstreamLabel = upstreamLabel,
             UpstreamUrl = upstreamUrl,
         };
+    }
+
+    private Guid? SourceIdFromPayload(BackgroundJob job)
+    {
+        if (!string.Equals(job.Type, Netfds.Infrastructure.Import.GitHubSourceJobHandler.JobType, StringComparison.Ordinal) &&
+            !string.Equals(job.Type, Netfds.Infrastructure.Import.MirrorSourceJobHandler.JobType, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(job.PayloadJson);
+            if (document.RootElement.TryGetProperty("sourceId", out var property) && property.TryGetGuid(out var id))
+            {
+                return id;
+            }
+        }
+        catch (JsonException ex)
+        {
+            logger.LogWarning(ex, "Could not parse the source id from the payload of job {JobId} ({JobType}).", job.Id, job.Type);
+        }
+
+        return null;
     }
 
     private static T? Deserialize<T>(string json)
