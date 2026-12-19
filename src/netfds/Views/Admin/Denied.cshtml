@@ -1,8 +1,16 @@
 @{
+    Layout = "_Layout";
     ViewData["Title"] = "Access denied";
 }
 
 <div class="alert theme-warning">
     <h1 class="h4">Access denied</h1>
-    <p class="mb-0">Your account is authenticated but is not an administrator for this netfds instance.</p>
+    <p>Your account is authenticated but is not an administrator for this netfds instance.</p>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn-outline theme-secondary btn-sm" asp-controller="Home" asp-action="Index">Back to storefront</a>
+        <form method="post" asp-controller="Admin" asp-action="Logout">
+            @Html.AntiForgeryToken()
+            <button class="btn-outline theme-secondary btn-sm" type="submit">Sign out</button>
+        </form>
+    </div>
 </div>

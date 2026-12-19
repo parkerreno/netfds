@@ -1,8 +1,13 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Netfds.Core.Domain;
 
 public enum ImportSourceType
 {
+    [Display(Name = "GitHub releases")]
     GitHubRelease = 1,
+
+    [Display(Name = "F-Droid mirror")]
     MirrorRepo = 2,
 }
 

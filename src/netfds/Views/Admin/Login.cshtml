@@ -1,13 +1,20 @@
 @model LoginViewModel
 @{
+    Layout = "_Layout";
     ViewData["Title"] = "Admin sign in";
 }
 
-<div class="row justify-content-center">
-    <div class="md:col-5">
+<div class="row justify-content-center py-4">
+    <div class="md:col-6 lg:col-5">
         <div class="card">
             <div class="card-body p-4">
-                <h1 class="h4 mb-3">Admin sign in</h1>
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <span class="admin-brand-mark" aria-hidden="true">n</span>
+                    <div>
+                        <h1 class="h4 mb-0">Admin sign in</h1>
+                        <div class="fg-secondary small">netfds repository console</div>
+                    </div>
+                </div>
                 <form method="post" asp-action="Login">
                     @Html.AntiForgeryToken()
                     <input type="hidden" asp-for="ReturnUrl" />
@@ -22,6 +29,9 @@
                     </div>
                     <button class="btn-solid theme-primary w-100" type="submit">Sign in</button>
                 </form>
+            </div>
+            <div class="card-footer text-center">
+                <a class="small" asp-controller="Home" asp-action="Index">Back to storefront</a>
             </div>
         </div>
     </div>

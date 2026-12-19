@@ -1,9 +1,20 @@
 @model RepositoryEditViewModel
 @{
     ViewData["Title"] = "Repository settings";
+    ViewData["AdminNav"] = "repo";
+    ViewData["RepositoryId"] = Model.Id;
 }
 
-<h1 class="h3 mb-3">Repository settings</h1>
+<div class="admin-page-header">
+    <div>
+        <h1 class="h3">Repository settings</h1>
+        <p class="fg-secondary mb-0">@Model.Name</p>
+    </div>
+    <div class="admin-page-actions">
+        <a class="btn-outline theme-secondary" asp-action="Index">Dashboard</a>
+        <a class="btn-outline theme-secondary" asp-action="Signing">Signing key</a>
+    </div>
+</div>
 
 <form method="post" asp-action="SaveRepo" asp-route-id="@Model.Id" enctype="multipart/form-data" class="row g-4">
     @Html.AntiForgeryToken()
@@ -11,52 +22,72 @@
         <div class="card">
             <div class="card-body">
                 <div asp-validation-summary="All" class="fg-danger small mb-2"></div>
-                <div class="row g-3">
-                    <div class="md:col-8">
-                        <label class="form-label" asp-for="Name">Repository name</label>
-                        <input class="form-control" asp-for="Name" />
+
+                <div class="admin-form-section">
+                    <div class="admin-form-section-title">Identity</div>
+                    <div class="row g-3">
+                        <div class="md:col-8">
+                            <label class="form-label" asp-for="Name">Repository name</label>
+                            <input class="form-control" asp-for="Name" />
+                        </div>
+                        <div class="md:col-4">
+                            <label class="form-label" asp-for="Slug">Slug</label>
+                            <input class="form-control" asp-for="Slug" readonly />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" asp-for="Description">Description</label>
+                            <textarea class="form-control" asp-for="Description" rows="4"></textarea>
+                        </div>
+                        <div class="md:col-6">
+                            <label class="form-label" for="icon">Repository icon</label>
+                            <input class="form-control" id="icon" name="icon" type="file" accept="image/png,image/webp,image/jpeg" />
+                        </div>
+                        <div class="md:col-6 d-flex align-items-end">
+                            @if (!string.IsNullOrWhiteSpace(Model.IconBlobId))
+                            {
+                                <img class="app-icon" src="/media/@Model.IconBlobId" alt="Repository icon" />
+                            }
+                        </div>
                     </div>
-                    <div class="md:col-4">
-                        <label class="form-label" asp-for="Slug">Slug</label>
-                        <input class="form-control" asp-for="Slug" readonly />
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label" asp-for="Description">Description</label>
-                        <textarea class="form-control" asp-for="Description" rows="4"></textarea>
-                    </div>
-                    <div class="md:col-6">
-                        <label class="form-label" asp-for="Address">Address override</label>
-                        <input class="form-control" asp-for="Address" placeholder="Leave empty to derive from the public base URL" />
-                    </div>
-                    <div class="md:col-6">
-                        <label class="form-label" asp-for="WebBaseUrl">Web base URL</label>
-                        <input class="form-control" asp-for="WebBaseUrl" />
-                    </div>
-                    <div class="md:col-6">
-                        <label class="form-label" for="icon">Repository icon</label>
-                        <input class="form-control" id="icon" name="icon" type="file" accept="image/png,image/webp,image/jpeg" />
-                    </div>
-                    <div class="md:col-6 d-flex align-items-end">
-                        @if (!string.IsNullOrWhiteSpace(Model.IconBlobId))
-                        {
-                            <img class="app-icon" src="/media/@Model.IconBlobId" alt="Repository icon" />
-                        }
+                </div>
+
+                <div class="admin-form-section">
+                    <div class="admin-form-section-title">Address</div>
+                    <div class="row g-3">
+                        <div class="md:col-6">
+                            <label class="form-label" asp-for="Address">Address override</label>
+                            <input class="form-control" asp-for="Address" placeholder="Leave empty to derive from the public base URL" />
+                        </div>
+                        <div class="md:col-6">
+                            <label class="form-label" asp-for="WebBaseUrl">Web base URL</label>
+                            <input class="form-control" asp-for="WebBaseUrl" />
+                        </div>
                     </div>
                 </div>
             </div>
-            <div class="card-footer d-flex justify-content-between">
-                <a class="btn-outline theme-secondary" asp-action="Index">Back</a>
+            <div class="card-footer d-flex justify-content-between gap-2">
+                <a class="btn-outline theme-secondary" asp-action="Index">Cancel</a>
                 <button class="btn-solid theme-primary" type="submit">Save repository</button>
             </div>
         </div>
     </div>
     <div class="lg:col-4">
-        <div class="card">
+        <div class="card mb-4">
             <div class="card-body">
-                <h2 class="h6">Signing certificate</h2>
+                <h2 class="h5">Signing certificate</h2>
                 <p class="small fg-secondary text-break font-monospace mb-2">@Model.Fingerprint</p>
                 <p class="small fg-secondary mb-0">Back up the signing key. Losing it prevents existing F-Droid clients from accepting updates.</p>
-                <a class="btn-outline theme-secondary btn-sm mt-3" asp-action="Signing">Signing key</a>
+                <a class="btn-outline theme-secondary btn-sm mt-3" asp-action="Signing">Manage signing key</a>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-body">
+                <h2 class="h5">More</h2>
+                <div class="d-flex flex-column gap-2">
+                    <a class="btn-outline theme-secondary" asp-action="Sources">Import sources</a>
+                    <a class="btn-outline theme-secondary" asp-action="Jobs">Background jobs</a>
+                    <a class="btn-outline theme-secondary" asp-controller="Home" asp-action="Index">View storefront</a>
+                </div>
             </div>
         </div>
     </div>

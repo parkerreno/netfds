@@ -1,35 +1,77 @@
 @model JobsViewModel
 @{
-    ViewData["Title"] = "Jobs";
+    ViewData["Title"] = "Background jobs";
+    var running = Model.Jobs.Count(x => x.Status == JobStatus.Running);
+    var pending = Model.Jobs.Count(x => x.Status == JobStatus.Pending);
+    var failed = Model.Jobs.Count(x => x.Status is JobStatus.Failed or JobStatus.Dead);
+    var succeeded = Model.Jobs.Count(x => x.Status == JobStatus.Succeeded);
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="admin-page-header">
     <div>
-        <h1 class="h3 mb-1">Background jobs</h1>
+        <h1 class="h3">Background jobs</h1>
         <p class="fg-secondary mb-0">Publishing, GitHub imports and mirror imports.</p>
     </div>
-    <a class="btn-outline theme-secondary" asp-action="Index">Dashboard</a>
+    <div class="admin-page-actions">
+        <a class="btn-outline theme-secondary" asp-action="Sources">Import sources</a>
+        <a class="btn-outline theme-secondary" asp-action="Index">Dashboard</a>
+    </div>
+</div>
+
+<div class="row row-cols-2 lg:row-cols-4 g-3 mb-4">
+    <div class="col"><div class="admin-stat"><span class="admin-stat-label">Running</span><span class="admin-stat-value">@running</span></div></div>
+    <div class="col"><div class="admin-stat"><span class="admin-stat-label">Pending</span><span class="admin-stat-value">@pending</span></div></div>
+    <div class="col"><div class="admin-stat"><span class="admin-stat-label">Failed</span><span class="admin-stat-value">@failed</span></div></div>
+    <div class="col"><div class="admin-stat"><span class="admin-stat-label">Succeeded</span><span class="admin-stat-value">@succeeded</span></div></div>
 </div>
 
 @if (Model.Jobs.Count == 0)
 {
-    <div class="alert theme-secondary">No jobs yet.</div>
+    <div class="admin-empty">
+        <p class="mb-2">No jobs yet.</p>
+        <a class="btn-outline theme-secondary" asp-action="Sources">Add an import source</a>
+    </div>
 }
 else
 {
     <div class="table-responsive">
         <table class="table align-middle">
-            <thead><tr><th>Type</th><th>Status</th><th>Attempts</th><th>Progress</th><th>Error</th><th>Updated</th></tr></thead>
+            <thead>
+                <tr>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Attempts</th>
+                    <th>Progress</th>
+                    <th>Error</th>
+                    <th>Updated</th>
+                    <th></th>
+                </tr>
+            </thead>
             <tbody>
                 @foreach (var job in Model.Jobs)
                 {
+                    var badge = job.Status == JobStatus.Succeeded
+                        ? "theme-success"
+                        : job.Status is JobStatus.Dead or JobStatus.Failed
+                            ? "theme-danger"
+                            : job.Status == JobStatus.Running
+                                ? "theme-primary"
+                                : "theme-secondary";
                     <tr>
                         <td><code>@job.Type</code></td>
-                        <td><span class="badge @(job.Status == JobStatus.Succeeded ? "theme-success" : job.Status == JobStatus.Dead || job.Status == JobStatus.Failed ? "theme-danger" : "theme-secondary")">@job.Status</span></td>
+                        <td><span class="badge @badge">@job.Status</span></td>
                         <td>@job.Attempts / @job.MaxAttempts</td>
                         <td class="small fg-secondary">@job.Progress</td>
                         <td class="small fg-danger text-break">@(job.Status == JobStatus.Succeeded || job.LastError is null ? "" : job.LastError[..Math.Min(160, job.LastError.Length)])</td>
                         <td class="small">@DateTimeOffset.FromUnixTimeMilliseconds(job.UpdatedAtMs).LocalDateTime.ToString("u")</td>
+                        <td>
+                            <div class="admin-table-actions">
+                                <form method="post" asp-action="DeleteJob" asp-route-id="@job.Id" onsubmit="return confirm('Delete this job? This cannot be undone.');">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn-outline theme-danger btn-sm" type="submit">Delete</button>
+                                </form>
+                            </div>
+                        </td>
                     </tr>
                 }
             </tbody>

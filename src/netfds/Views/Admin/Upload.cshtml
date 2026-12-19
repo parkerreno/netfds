@@ -1,11 +1,20 @@
 @model UploadViewModel
 @{
     ViewData["Title"] = "Upload APK";
+    ViewData["AdminNav"] = "upload";
 }
 
-<h1 class="h3 mb-3">Upload APK</h1>
+<div class="admin-page-header">
+    <div>
+        <h1 class="h3">Upload APK</h1>
+        <p class="fg-secondary mb-0">Inspect an APK and add it to the repository.</p>
+    </div>
+    <div class="admin-page-actions">
+        <a class="btn-outline theme-secondary" asp-action="Apps">Apps</a>
+    </div>
+</div>
 
-<div class="row">
+<div class="row g-4">
     <div class="lg:col-7">
         <form method="post" asp-action="Upload" enctype="multipart/form-data" class="card">
             @Html.AntiForgeryToken()
@@ -23,5 +32,17 @@
                 <button class="btn-solid theme-primary" type="submit">Import APK</button>
             </div>
         </form>
+    </div>
+    <div class="lg:col-5">
+        <div class="card">
+            <div class="card-body">
+                <h2 class="h5">After upload</h2>
+                <ul class="fg-secondary small mb-0">
+                    <li>Metadata is imported from the APK using <code>aapt2</code>.</li>
+                    <li>The version is added as a draft unless you publish immediately.</li>
+                    <li>Publishing republishes the F-Droid index.</li>
+                </ul>
+            </div>
+        </div>
     </div>
 </div>

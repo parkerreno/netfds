@@ -1,9 +1,27 @@
 @model SourceEditViewModel
 @{
-    ViewData["Title"] = Model.Id is null ? "Add import source" : "Edit import source";
+    var isNew = Model.Id is null;
+    var title = isNew ? "Add import source" : "Edit import source";
+    ViewData["Title"] = title;
+    ViewData["AdminParentAction"] = "Sources";
+    ViewData["AdminParentTitle"] = "Import sources";
+    ViewData["AdminNav"] = "sources";
+    ViewData["RepositoryId"] = Model.RepositoryId;
 }
 
-<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+<div class="admin-page-header">
+    <div>
+        <h1 class="h3">@title</h1>
+        <p class="fg-secondary mb-0">@(isNew ? "Connect a GitHub repository or F-Droid mirror." : Model.Name)</p>
+    </div>
+    <div class="admin-page-actions">
+        @if (Model.AppId is not null)
+        {
+            <a class="btn-outline theme-secondary" asp-action="App" asp-route-id="@Model.AppId">Open bound app</a>
+        }
+        <a class="btn-outline theme-secondary" asp-action="Sources">Back to sources</a>
+    </div>
+</div>
 
 <form method="post" asp-action="SaveSource" class="row g-4">
     @Html.AntiForgeryToken()
@@ -12,103 +30,145 @@
         <div class="card">
             <div class="card-body">
                 <div asp-validation-summary="All" class="fg-danger small mb-2"></div>
-                <div class="row g-3">
-                    <div class="md:col-8">
-                        <label class="form-label" asp-for="Name">Name</label>
-                        <input class="form-control" asp-for="Name" placeholder="My app releases" />
+
+                <div class="admin-form-section">
+                    <div class="admin-form-section-title">Source</div>
+                    <div class="row g-3">
+                        <div class="md:col-8">
+                            <label class="form-label" asp-for="Name">Name</label>
+                            <input class="form-control" asp-for="Name" placeholder="My app releases" />
+                        </div>
+                        <div class="md:col-4">
+                            <label class="form-label" asp-for="Type">Type</label>
+                            <select class="form-control" asp-for="Type" asp-items="Html.GetEnumSelectList<ImportSourceType>()" id="sourceType"></select>
+                        </div>
                     </div>
-                    <div class="md:col-4">
-                        <label class="form-label" asp-for="Type">Type</label>
-                        <select class="form-control" asp-for="Type" asp-items="Html.GetEnumSelectList<ImportSourceType>()" id="sourceType"></select>
-                    </div>
-                    <div class="col-12" id="githubFields">
-                        <div class="row g-3">
-                            <div class="md:col-6">
-                                <label class="form-label" asp-for="Owner">GitHub owner</label>
-                                <input class="form-control" asp-for="Owner" placeholder="example" />
+                </div>
+
+                <div class="admin-form-section" id="githubFields">
+                    <div class="admin-form-section-title">GitHub releases</div>
+                    <div class="row g-3">
+                        <div class="md:col-6">
+                            <label class="form-label" asp-for="Owner">GitHub owner</label>
+                            <input class="form-control" asp-for="Owner" placeholder="example" />
+                        </div>
+                        <div class="md:col-6">
+                            <label class="form-label" asp-for="Repository">GitHub repository</label>
+                            <input class="form-control" asp-for="Repository" placeholder="my-app" />
+                        </div>
+                        <div class="md:col-6">
+                            <label class="form-label" asp-for="AssetPattern">APK asset pattern</label>
+                            <input class="form-control" asp-for="AssetPattern" />
+                            <div class="form-text">Semicolon or comma separated globs, e.g. <code>*.apk</code>.</div>
+                        </div>
+                        <div class="md:col-6">
+                            <div class="form-field">
+                                <input class="check" asp-for="IncludePrerelease" />
+                                <label asp-for="IncludePrerelease">Include prereleases</label>
                             </div>
-                            <div class="md:col-6">
-                                <label class="form-label" asp-for="Repository">GitHub repository</label>
-                                <input class="form-control" asp-for="Repository" placeholder="my-app" />
+                            <div class="form-field">
+                                <input class="check" asp-for="TreatPrereleaseAsBeta" />
+                                <label asp-for="TreatPrereleaseAsBeta">Treat prereleases as beta</label>
                             </div>
-                            <div class="md:col-6">
-                                <label class="form-label" asp-for="AssetPattern">APK asset pattern</label>
-                                <input class="form-control" asp-for="AssetPattern" />
-                                <div class="form-text">Semicolon or comma separated globs, e.g. <code>*.apk</code>.</div>
-                            </div>
-                            <div class="md:col-6">
-                                <div class="form-field">
-                                    <input class="check" asp-for="IncludePrerelease" />
-                                    <label asp-for="IncludePrerelease">Include prereleases</label>
-                                </div>
-                                <div class="form-field">
-                                    <input class="check" asp-for="TreatPrereleaseAsBeta" />
-                                    <label asp-for="TreatPrereleaseAsBeta">Treat prereleases as beta</label>
-                                </div>
-                                <div class="form-text">
-                                    Beta versions carry the F-Droid <code>Beta</code> release channel and are hidden by clients unless beta updates are enabled. Requires including prereleases.
-                                </div>
+                            <div class="form-text">
+                                Beta versions carry the F-Droid <code>Beta</code> release channel and are hidden by clients unless beta updates are enabled. Requires including prereleases.
                             </div>
                         </div>
                     </div>
-                    <div class="col-12" id="mirrorFields">
-                        <div class="row g-3">
-                            <div class="md:col-7">
-                                <label class="form-label" asp-for="Url">Remote repository URL</label>
-                                <input class="form-control" asp-for="Url" placeholder="https://example.org/fdroid/repo" />
-                            </div>
-                            <div class="md:col-5">
-                                <label class="form-label" asp-for="Fingerprint">Expected SHA-256 fingerprint (optional)</label>
-                                <input class="form-control font-monospace" asp-for="Fingerprint" />
-                            </div>
-                            <div class="md:col-8">
-                                <label class="form-label" asp-for="Packages">Packages to import</label>
-                                <input class="form-control" asp-for="Packages" placeholder="Leave empty for all packages" />
-                                <div class="form-text">Comma-separated package names.</div>
-                            </div>
-                            <div class="md:col-4">
-                                <label class="form-label" asp-for="MaxPackages">Max packages</label>
-                                <input class="form-control" asp-for="MaxPackages" type="number" min="1" />
-                            </div>
-                            <div class="col-12 d-flex gap-4">
-                                <div class="form-field">
-                                    <input class="check" asp-for="LatestOnly" />
-                                    <label asp-for="LatestOnly">Import only the latest version</label>
-                                </div>
+                </div>
+
+                <div class="admin-form-section" id="mirrorFields">
+                    <div class="admin-form-section-title">F-Droid mirror</div>
+                    <div class="row g-3">
+                        <div class="md:col-7">
+                            <label class="form-label" asp-for="Url">Remote repository URL</label>
+                            <input class="form-control" asp-for="Url" placeholder="https://example.org/fdroid/repo" />
+                        </div>
+                        <div class="md:col-5">
+                            <label class="form-label" asp-for="Fingerprint">Expected SHA-256 fingerprint (optional)</label>
+                            <input class="form-control font-monospace" asp-for="Fingerprint" />
+                        </div>
+                        <div class="md:col-8">
+                            <label class="form-label" asp-for="Packages">Packages to import</label>
+                            <input class="form-control" asp-for="Packages" placeholder="Leave empty for all packages" />
+                            <div class="form-text">Comma-separated package names.</div>
+                        </div>
+                        <div class="md:col-4">
+                            <label class="form-label" asp-for="MaxPackages">Max packages</label>
+                            <input class="form-control" asp-for="MaxPackages" type="number" min="1" />
+                        </div>
+                        <div class="col-12 d-flex gap-4">
+                            <div class="form-field">
+                                <input class="check" asp-for="LatestOnly" />
+                                <label asp-for="LatestOnly">Import only the latest version</label>
                             </div>
                         </div>
                     </div>
-                    <div class="md:col-6">
-                        <label class="form-label" asp-for="IntervalMinutes">Check interval (minutes)</label>
-                        <input class="form-control" asp-for="IntervalMinutes" type="number" min="5" />
-                    </div>
-                    <div class="md:col-6">
-                        <label class="form-label" asp-for="AppId">Bind to app (optional)</label>
-                        <select class="form-control" asp-for="AppId">
-                            <option value="">Any package in this repository</option>
-                            @foreach (var app in Model.Apps)
-                            {
-                                <option value="@app.Id">@app.PackageName</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="col-12 d-flex gap-4">
-                        <div class="form-field">
-                            <input class="check" asp-for="IsEnabled" />
-                            <label asp-for="IsEnabled">Enabled</label>
+                </div>
+
+                <div class="admin-form-section">
+                    <div class="admin-form-section-title">Schedule &amp; behavior</div>
+                    <div class="row g-3">
+                        <div class="md:col-6">
+                            <label class="form-label" asp-for="IntervalMinutes">Check interval (minutes)</label>
+                            <input class="form-control" asp-for="IntervalMinutes" type="number" min="5" />
                         </div>
-                        <div class="form-field">
-                            <input class="check" asp-for="AutoPublish" />
-                            <label asp-for="AutoPublish">Auto-publish imports</label>
+                        <div class="md:col-6">
+                            <label class="form-label" asp-for="AppId">Bind to app (optional)</label>
+                            <select class="form-control" asp-for="AppId">
+                                <option value="">Any package in this repository</option>
+                                @foreach (var app in Model.Apps)
+                                {
+                                    <option value="@app.Id">@app.PackageName</option>
+                                }
+                            </select>
+                            <div class="form-text">Binding a source lets imports create versions for a specific app.</div>
+                        </div>
+                        <div class="col-12 d-flex gap-4">
+                            <div class="form-field">
+                                <input class="check" asp-for="IsEnabled" />
+                                <label asp-for="IsEnabled">Enabled</label>
+                            </div>
+                            <div class="form-field">
+                                <input class="check" asp-for="AutoPublish" />
+                                <label asp-for="AutoPublish">Auto-publish imports</label>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="card-footer d-flex justify-content-between">
-                <a class="btn-outline theme-secondary" asp-action="Sources">Back</a>
+            <div class="card-footer d-flex justify-content-between gap-2">
+                <a class="btn-outline theme-secondary" asp-action="Sources">Cancel</a>
                 <button class="btn-solid theme-primary" type="submit">Save source</button>
             </div>
         </div>
+    </div>
+
+    <div class="lg:col-4">
+        <div class="card @(isNew ? null : "mb-4")">
+            <div class="card-body">
+                <h2 class="h5">How imports work</h2>
+                <ul class="fg-secondary small mb-0">
+                    <li>Sources are checked on the configured schedule, or immediately with <strong>Run now</strong>.</li>
+                    <li>New APKs are inspected and added as draft versions unless auto-publish is enabled.</li>
+                    <li>Binding a source to an app keeps imported versions attached to that app.</li>
+                </ul>
+            </div>
+        </div>
+
+        @if (!isNew)
+        {
+            <div class="card">
+                <div class="card-body">
+                    <h2 class="h5">Delete source</h2>
+                    <p class="fg-secondary small">Deleting this source stops future imports. Apps and versions imported so far are kept.</p>
+                    <form method="post" asp-action="DeleteSource" asp-route-id="@Model.Id" onsubmit="return confirm('Delete this import source? This cannot be undone.');">
+                        @Html.AntiForgeryToken()
+                        <button class="btn-outline theme-danger" type="submit">Delete source</button>
+                    </form>
+                </div>
+            </div>
+        }
     </div>
 </form>
 

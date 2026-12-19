@@ -1,38 +1,91 @@
-@model List<App>
+@model AdminAppsViewModel
 @{
     ViewData["Title"] = "Apps";
-    var query = ViewBag.Query as string;
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-    <h1 class="h3 mb-0">Apps</h1>
-    <div class="d-flex gap-2">
+<div class="admin-page-header">
+    <div>
+        <h1 class="h3">Apps</h1>
+        <p class="fg-secondary mb-0">@Model.Apps.Count app@(Model.Apps.Count == 1 ? "" : "s")@(string.IsNullOrWhiteSpace(Model.Query) ? "" : " matching your search")</p>
+    </div>
+    <div class="admin-page-actions">
         <form class="d-flex gap-2" method="get" asp-action="Apps">
-            <input class="form-control" type="search" name="q" value="@query" placeholder="Search apps" />
+            <input class="form-control" type="search" name="q" value="@Model.Query" placeholder="Search apps" aria-label="Search apps" />
             <button class="btn-outline theme-secondary" type="submit">Search</button>
         </form>
         <a class="btn-solid theme-primary" asp-action="Upload">Upload APK</a>
     </div>
 </div>
 
-@if (Model.Count == 0)
+@if (Model.Apps.Count == 0)
 {
-    <div class="alert theme-secondary">No apps found.</div>
+    <div class="admin-empty">
+        @if (string.IsNullOrWhiteSpace(Model.Query))
+        {
+            <p class="mb-2">No apps yet.</p>
+            <a class="btn-solid theme-primary" asp-action="Upload">Upload your first APK</a>
+        }
+        else
+        {
+            <p class="mb-2">No apps match &ldquo;@Model.Query&rdquo;.</p>
+            <a class="btn-outline theme-secondary" asp-action="Apps">Clear search</a>
+        }
+    </div>
 }
 else
 {
     <div class="table-responsive">
         <table class="table align-middle">
-            <thead><tr><th>App</th><th>Package</th><th>Status</th><th>Updated</th><th></th></tr></thead>
+            <thead>
+                <tr>
+                    <th>App</th>
+                    <th>Status</th>
+                    <th>Versions</th>
+                    <th>Sources</th>
+                    <th>Updated</th>
+                    <th></th>
+                </tr>
+            </thead>
             <tbody>
-                @foreach (var app in Model)
+                @foreach (var app in Model.Apps)
                 {
                     <tr>
-                        <td>@app.DefaultName</td>
-                        <td><code>@app.PackageName</code></td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                @if (!string.IsNullOrWhiteSpace(app.IconBlobId))
+                                {
+                                    <img class="admin-app-icon" src="/media/@app.IconBlobId" alt="" />
+                                }
+                                else
+                                {
+                                    <span class="admin-app-icon app-icon-placeholder">@(string.IsNullOrEmpty(app.Name) ? "?" : app.Name[..1].ToUpperInvariant())</span>
+                                }
+                                <div class="min-w-0">
+                                    <a class="admin-list-title d-block text-truncate" asp-action="App" asp-route-id="@app.Id">@app.Name</a>
+                                    <code class="small fg-secondary">@app.PackageName</code>
+                                </div>
+                            </div>
+                        </td>
                         <td><span class="badge @(app.IsPublished ? "theme-success" : "theme-secondary")">@(app.IsPublished ? "published" : "draft")</span></td>
-                        <td>@app.UpdatedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</td>
-                        <td class="text-end"><a class="btn-outline theme-secondary btn-sm" asp-action="App" asp-route-id="@app.Id">Edit</a></td>
+                        <td>
+                            <span>@app.VersionCount</span>
+                            @if (app.PublishedVersionCount > 0)
+                            {
+                                <span class="admin-meta">(@app.PublishedVersionCount live)</span>
+                            }
+                        </td>
+                        <td><a asp-action="Sources" asp-route-appId="@app.Id">@app.SourceCount</a></td>
+                        <td class="small">@app.UpdatedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>
+                            <div class="admin-table-actions">
+                                <a class="btn-outline theme-secondary btn-sm" asp-action="App" asp-route-id="@app.Id">Edit</a>
+                                <a class="btn-outline theme-secondary btn-sm" asp-action="Sources" asp-route-appId="@app.Id">Sources</a>
+                                <form method="post" asp-action="DeleteApp" asp-route-id="@app.Id" onsubmit="return confirm('Delete this app and all of its versions? This cannot be undone.');">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn-outline theme-danger btn-sm" type="submit">Delete</button>
+                                </form>
+                            </div>
+                        </td>
                     </tr>
                 }
             </tbody>
