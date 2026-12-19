@@ -165,6 +165,64 @@ public sealed class AdminPagesTests(NetfdsFactory factory) : IClassFixture<Netfd
         Assert.Equal(HttpStatusCode.Redirect, (await client.GetAsync("/admin")).StatusCode);
     }
 
+    [Fact]
+    public async Task GenerateSigningKeyRequiresBackupConfirmation()
+    {
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SignInAsync(client);
+
+        Guid repositoryId;
+        string fingerprint;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetfdsDbContext>();
+            var repository = await db.Repositories.SingleAsync(x => x.IsDefault);
+            repositoryId = repository.Id;
+            fingerprint = await db.SigningKeys
+                .Where(x => x.RepositoryId == repositoryId && x.IsActive)
+                .Select(x => x.CertificateSha256)
+                .SingleAsync();
+        }
+
+        var signingPage = await client.GetStringAsync("/admin/signing");
+        Assert.Contains("id=\"generateKeyDialog\"", signingPage);
+        Assert.Contains("id=\"keyBackupForm\"", signingPage);
+        Assert.Contains("name=\"confirmedFingerprint\"", signingPage);
+
+        var token = ExtractToken(signingPage);
+        var unconfirmed = await PostFormAsync(client, $"/admin/signing/generate?id={repositoryId}", token);
+        Assert.Equal(HttpStatusCode.Redirect, unconfirmed.StatusCode);
+        Assert.Equal("/admin/signing", unconfirmed.Headers.Location?.OriginalString);
+
+        var warningPage = await client.GetStringAsync("/admin/signing");
+        Assert.Contains("Download a backup of the current signing key", warningPage);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetfdsDbContext>();
+            Assert.Equal(fingerprint, await db.SigningKeys
+                .Where(x => x.RepositoryId == repositoryId && x.IsActive)
+                .Select(x => x.CertificateSha256)
+                .SingleAsync());
+        }
+
+        var confirmed = await PostFormAsync(client, $"/admin/signing/generate?id={repositoryId}", token, new Dictionary<string, string>
+        {
+            ["confirmedFingerprint"] = fingerprint,
+        });
+        Assert.Equal(HttpStatusCode.Redirect, confirmed.StatusCode);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetfdsDbContext>();
+            var replacement = await db.SigningKeys
+                .Where(x => x.RepositoryId == repositoryId && x.IsActive)
+                .Select(x => x.CertificateSha256)
+                .SingleAsync();
+            Assert.NotEqual(fingerprint, replacement);
+        }
+    }
+
     private static async Task SignInAsync(HttpClient client)
     {
         var loginPage = await client.GetStringAsync("/admin/login");
