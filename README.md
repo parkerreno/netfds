@@ -14,7 +14,7 @@ netfds publishes the files the official F-Droid client expects (`entry.jar`, sig
 - Public web UI: search, categories, app details, screenshots, versions, downloads, add-to-F-Droid QR/deep link
 - Admin UI: APK upload, app/version metadata, graphics, publishing, repository settings
 - OIDC admin login, with an environment-configured admin username/password fallback
-- GitHub release watcher with optional token, asset globs, prerelease handling, ETag caching and draft/auto-publish modes
+- GitHub release watcher with optional token, asset globs, prerelease handling and beta-channel tagging, ETag caching and draft/auto-publish modes
 - Mirror import from other F-Droid repositories (signed index verification, selective packages, provenance)
 - SQLite by default; PostgreSQL supported through the optional compose override
 - Background job queue with retries, leases and coalescing
@@ -94,6 +94,8 @@ Set `NETFDS_DB_PASSWORD` in `.env` first.
 ### GitHub releases
 
 Admin → **Import sources** → **Add source**. Choose **GitHubRelease**, enter `owner/repository`, an asset glob such as `*.apk`, and whether imports should auto-publish. A token is optional but recommended and can be supplied through `GITHUB__TOKEN`.
+
+Enable **Include prereleases** to import GitHub releases marked as prereleases. Enable **Treat prereleases as beta** as well to tag those imports with the F-Droid `Beta` release channel; clients then hide them unless the user allows beta updates. Prereleases imported before this option is enabled are retagged on the next run. Channel keys are matched case-insensitively and normalized to `Beta`, which is the key the official client compares against.
 
 ### Mirror another F-Droid repository
 

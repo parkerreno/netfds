@@ -160,6 +160,7 @@ public sealed class SourceEditViewModel
     public bool LatestOnly { get; set; } = true;
     public int MaxPackages { get; set; } = 100;
     public bool IncludePrerelease { get; set; }
+    public bool TreatPrereleaseAsBeta { get; set; }
     public bool AutoPublish { get; set; }
     public bool IsEnabled { get; set; } = true;
     public int IntervalMinutes { get; set; } = 360;

@@ -44,6 +44,7 @@ public interface IApkImportService
         string fileName,
         bool publishImmediately = false,
         string? sourceUrl = null,
+        IReadOnlyList<string>? releaseChannels = null,
         CancellationToken cancellationToken = default);
 }
 

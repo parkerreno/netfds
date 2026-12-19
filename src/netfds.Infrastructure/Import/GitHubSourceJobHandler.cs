@@ -15,6 +15,7 @@ public sealed class GitHubSourceJobHandler(
     NetfdsDbContext db,
     GitHubReleaseClient github,
     IApkImportService importer,
+    IRepositoryPublisher publisher,
     IJobQueue jobs) : IJobHandler
 {
     public const string JobType = "github-release";
@@ -51,6 +52,7 @@ public sealed class GitHubSourceJobHandler(
         {
             var releases = await github.GetReleasesAsync(config.Owner, config.Repository, source.LastETag, cancellationToken);
             source.LastETag = releases.ETag;
+            var retaggedPublished = false;
             if (!releases.NotModified)
             {
                 var imported = 0;
@@ -60,6 +62,9 @@ public sealed class GitHubSourceJobHandler(
                     .Take(Math.Max(1, config.MaxReleases));
                 foreach (var release in selectedReleases)
                 {
+                    var releaseChannels = release.Prerelease && config.TreatPrereleaseAsBeta
+                        ? new[] { ReleaseChannelKeys.Beta }
+                        : null;
                     foreach (var asset in release.Assets.Where(x => Matches(config.AssetPattern, x.Name)))
                     {
                         if (imported >= config.MaxAssetsPerRun)
@@ -73,9 +78,15 @@ public sealed class GitHubSourceJobHandler(
                             continue;
                         }
 
-                        var alreadyImported = await db.AppVersions.AnyAsync(x => x.SourceUrl == asset.BrowserDownloadUrl, cancellationToken);
-                        if (alreadyImported)
+                        var existing = await db.AppVersions
+                            .FirstOrDefaultAsync(x => x.SourceUrl == asset.BrowserDownloadUrl, cancellationToken);
+                        if (existing is not null)
                         {
+                            if (releaseChannels is not null && AddMissingChannels(existing, releaseChannels))
+                            {
+                                retaggedPublished |= existing.IsPublished;
+                            }
+
                             skipped++;
                             continue;
                         }
@@ -88,6 +99,7 @@ public sealed class GitHubSourceJobHandler(
                             asset.Name,
                             publishImmediately: source.AutoPublish,
                             sourceUrl: asset.BrowserDownloadUrl,
+                            releaseChannels: releaseChannels,
                             cancellationToken: cancellationToken);
                         imported++;
                         await jobs.UpdateProgressAsync(job.Id, $"Imported {result.PackageName} {result.VersionCode} ({imported})", cancellationToken);
@@ -110,6 +122,11 @@ public sealed class GitHubSourceJobHandler(
             source.NextRunAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + (source.IntervalMinutes * 60_000L);
             run.FinishedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(cancellationToken);
+
+            if (retaggedPublished)
+            {
+                await publisher.PublishAsync(source.RepositoryId, "github-beta-retag", cancellationToken);
+            }
         }
         catch (Exception ex)
         {
@@ -152,6 +169,31 @@ public sealed class GitHubSourceJobHandler(
 
         app.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static bool AddMissingChannels(AppVersion version, IEnumerable<string> channels)
+    {
+        var existing = JsonValue.DeserializeList(version.ReleaseChannelsJson);
+        var canonical = ReleaseChannelKeys.Canonicalize(existing);
+        var changed = !canonical.SequenceEqual(existing, StringComparer.Ordinal);
+        foreach (var channel in channels)
+        {
+            var value = ReleaseChannelKeys.Canonicalize(channel);
+            if (canonical.Contains(value, StringComparer.Ordinal))
+            {
+                continue;
+            }
+
+            canonical.Add(value);
+            changed = true;
+        }
+
+        if (changed)
+        {
+            version.ReleaseChannelsJson = JsonValue.SerializeList(canonical);
+        }
+
+        return changed;
     }
 
     private static bool Matches(string patterns, string name)

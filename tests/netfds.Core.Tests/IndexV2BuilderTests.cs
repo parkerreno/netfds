@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Netfds.Core.Configuration;
 using Netfds.Core.Domain;
 using Netfds.Core.Fdroid;
+using Netfds.Core.Models;
 using Netfds.Infrastructure.Data;
 using Netfds.Infrastructure.Publishing;
 
@@ -81,6 +82,7 @@ public sealed class IndexV2BuilderTests
                 TargetSdk = 34,
                 SignerSha256Json = JsonValue.SerializeList([new string('c', 64)]),
                 PermissionsJson = """[{"name":"android.permission.INTERNET"}]""",
+                ReleaseChannelsJson = JsonValue.SerializeList(["beta"]),
                 IsPublished = true,
             });
             db.Apps.Add(app);
@@ -116,6 +118,11 @@ public sealed class IndexV2BuilderTests
             Assert.Equal(23, version.Manifest.UsesSdk!.MinSdkVersion);
             Assert.Equal(34, version.Manifest.UsesSdk.TargetSdkVersion);
             Assert.Equal(64, version.File.Sha256.Length);
+            Assert.NotNull(version.ReleaseChannels);
+            Assert.Equal(new[] { ReleaseChannelKeys.Beta }, version.ReleaseChannels);
+            Assert.NotNull(index.Repo.ReleaseChannels);
+            Assert.Contains(ReleaseChannelKeys.Beta, index.Repo.ReleaseChannels.Keys);
+            Assert.DoesNotContain("beta", index.Repo.ReleaseChannels.Keys);
         }
         finally
         {

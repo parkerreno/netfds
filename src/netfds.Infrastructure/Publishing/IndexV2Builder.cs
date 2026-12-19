@@ -7,6 +7,7 @@ using Netfds.Core.Abstractions;
 using Netfds.Core.Configuration;
 using Netfds.Core.Domain;
 using Netfds.Core.Fdroid;
+using Netfds.Core.Models;
 using Netfds.Infrastructure.Data;
 
 namespace Netfds.Infrastructure.Publishing;
@@ -125,7 +126,7 @@ public sealed class IndexV2Builder(
 
                 foreach (var channel in JsonValue.DeserializeList(version.ReleaseChannelsJson))
                 {
-                    usedChannels.Add(channel);
+                    usedChannels.Add(ReleaseChannelKeys.Canonicalize(channel));
                 }
             }
 
@@ -277,7 +278,7 @@ public sealed class IndexV2Builder(
                     Size = version.Size,
                 },
                 Manifest = manifest,
-                ReleaseChannels = JsonValue.DeserializeList(version.ReleaseChannelsJson),
+                ReleaseChannels = ReleaseChannelKeys.Canonicalize(JsonValue.DeserializeList(version.ReleaseChannelsJson)),
                 AntiFeatures = ToLocalizedMap(version.AntiFeaturesJson, defaultLocale),
                 WhatsNew = LocalizedOrFallback(version.WhatsNewJson, null, defaultLocale),
             };
@@ -462,12 +463,18 @@ public sealed class IndexV2Builder(
         string defaultLocale)
     {
         var result = new Dictionary<string, ReleaseChannelV2>(StringComparer.Ordinal);
-        foreach (var channel in repository.ReleaseChannels)
+        foreach (var channel in repository.ReleaseChannels.OrderBy(x => x.Key == ReleaseChannelKeys.Beta ? 0 : 1))
         {
-            result[channel.Key] = new ReleaseChannelV2
+            var key = ReleaseChannelKeys.Canonicalize(channel.Key);
+            if (result.ContainsKey(key))
             {
-                Name = LocalizedOrFallback(channel.NameJson, channel.Key, defaultLocale) ??
-                       new Dictionary<string, string> { [defaultLocale] = channel.Key },
+                continue;
+            }
+
+            result[key] = new ReleaseChannelV2
+            {
+                Name = LocalizedOrFallback(channel.NameJson, key, defaultLocale) ??
+                       new Dictionary<string, string> { [defaultLocale] = key },
                 Description = LocalizedOrFallback(channel.DescriptionJson, null, defaultLocale),
             };
         }

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Netfds.Core.Abstractions;
 using Netfds.Core.Configuration;
 using Netfds.Core.Domain;
+using Netfds.Core.Models;
 
 namespace Netfds.Infrastructure.Data;
 
@@ -89,15 +90,34 @@ public sealed class DatabaseInitializer(
             }));
         }
 
-        if (repository.ReleaseChannels.Count == 0)
+        var betaChannels = repository.ReleaseChannels
+            .Where(x => ReleaseChannelKeys.IsBeta(x.Key))
+            .ToList();
+        if (betaChannels.Count == 0)
         {
             db.RepositoryReleaseChannels.Add(new RepositoryReleaseChannel
             {
                 RepositoryId = repository.Id,
-                Key = "beta",
+                Key = ReleaseChannelKeys.Beta,
                 NameJson = LocalizedText.ToJson(options.DefaultLocale, "Beta"),
                 DescriptionJson = LocalizedText.ToJson(options.DefaultLocale, "Pre-release versions."),
             });
+        }
+        else
+        {
+            // Prefer an existing canonical row so the rename cannot collide with it,
+            // then drop any case variants so the channel appears only once.
+            var canonical = betaChannels.FirstOrDefault(x => x.Key == ReleaseChannelKeys.Beta);
+            if (canonical is null)
+            {
+                canonical = betaChannels[0];
+                canonical.Key = ReleaseChannelKeys.Beta;
+            }
+
+            foreach (var duplicate in betaChannels.Where(x => !ReferenceEquals(x, canonical)))
+            {
+                db.RepositoryReleaseChannels.Remove(duplicate);
+            }
         }
 
         await db.SaveChangesAsync(cancellationToken);

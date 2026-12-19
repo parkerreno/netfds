@@ -534,6 +534,7 @@ public sealed class AdminController(
             model.Repository = config.Repository;
             model.AssetPattern = config.AssetPattern;
             model.IncludePrerelease = config.IncludePrerelease;
+            model.TreatPrereleaseAsBeta = config.TreatPrereleaseAsBeta;
         }
 
         return View(model);
@@ -606,6 +607,7 @@ public sealed class AdminController(
                 Repository = model.Repository!.Trim(),
                 AssetPattern = string.IsNullOrWhiteSpace(model.AssetPattern) ? "*.apk" : model.AssetPattern.Trim(),
                 IncludePrerelease = model.IncludePrerelease,
+                TreatPrereleaseAsBeta = model.TreatPrereleaseAsBeta,
                 AutoPublish = model.AutoPublish,
                 AutoCreateApps = true,
             }, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
@@ -616,8 +618,8 @@ public sealed class AdminController(
         source.IsEnabled = model.IsEnabled;
         source.AppId = model.AppId;
         source.NextRunAtMs = now;
-        // Configuration changes (for example enabling prereleases) can leave the
-        // upstream release list unchanged, so force a fresh conditional-less fetch.
+        // Configuration changes (for example enabling prereleases or beta tagging)
+        // can leave the upstream release list unchanged, so force a fresh fetch.
         source.LastETag = null;
         source.LastSeenReleaseId = null;
         await db.SaveChangesAsync();

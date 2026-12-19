@@ -22,6 +22,7 @@ public sealed class ApkImportService(
         string fileName,
         bool publishImmediately = false,
         string? sourceUrl = null,
+        IReadOnlyList<string>? releaseChannels = null,
         CancellationToken cancellationToken = default)
     {
         var repository = await db.Repositories.SingleOrDefaultAsync(x => x.Id == repositoryId, cancellationToken)
@@ -113,7 +114,7 @@ public sealed class ApkImportService(
                 inspection.PermissionsSdk23.Select(x => new PermissionV2 { Name = x.Name, MaxSdkVersion = x.MaxSdkVersion }),
                 LocalizedText.JsonOptions),
             FeaturesJson = JsonValue.SerializeList(inspection.Features),
-            ReleaseChannelsJson = "[]",
+            ReleaseChannelsJson = JsonValue.SerializeList(releaseChannels),
             WhatsNewJson = "{}",
             AntiFeaturesJson = "{}",
             SourceUrl = sourceUrl,

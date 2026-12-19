@@ -36,10 +36,17 @@
                                 <input class="form-control" asp-for="AssetPattern" />
                                 <div class="form-text">Semicolon or comma separated globs, e.g. <code>*.apk</code>.</div>
                             </div>
-                            <div class="md:col-6 d-flex align-items-end">
+                            <div class="md:col-6">
                                 <div class="form-field">
                                     <input class="check" asp-for="IncludePrerelease" />
                                     <label asp-for="IncludePrerelease">Include prereleases</label>
+                                </div>
+                                <div class="form-field">
+                                    <input class="check" asp-for="TreatPrereleaseAsBeta" />
+                                    <label asp-for="TreatPrereleaseAsBeta">Treat prereleases as beta</label>
+                                </div>
+                                <div class="form-text">
+                                    Beta versions carry the F-Droid <code>Beta</code> release channel and are hidden by clients unless beta updates are enabled. Requires including prereleases.
                                 </div>
                             </div>
                         </div>
