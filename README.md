@@ -20,7 +20,7 @@ netfds publishes the files the official F-Droid client expects (`entry.jar`, sig
 - Mirror import from other F-Droid repositories (signed index verification, selective packages, provenance)
 - SQLite by default; PostgreSQL supported through the optional compose override
 - Background job queue with retries, leases and coalescing
-- Dockerfile and compose examples
+- Published multi-arch container image, Dockerfile and compose examples
 
 ## Quick start (development)
 
@@ -69,24 +69,37 @@ Key settings:
 - **Oidc** requires OIDC.
 - **Password** forces the env-configured admin account (useful as an emergency fallback).
 
-OIDC settings: `AUTH__OIDC__AUTHORITY`, `AUTH__OIDC__CLIENT_ID`, `AUTH__OIDC__CLIENT_SECRET`, `AUTH__OIDC__ADMIN_EMAILS__0`.
+OIDC settings: `AUTH__OIDC__AUTHORITY`, `AUTH__OIDC__CLIENT_ID`, `AUTH__OIDC__CLIENT_SECRET`, `AUTH__OIDC__ADMIN_EMAILS__0`. Register `<public base URL>/signin-oidc` as the redirect URI with your provider, for example `https://fdroid.example.org/signin-oidc`. Behind a reverse proxy, forward `X-Forwarded-Proto` and `X-Forwarded-Host` so the generated callback URL uses the public scheme and host.
 
 Password fallback: `AUTH__ADMIN__USERNAME`, `AUTH__ADMIN__PASSWORD` (or `AUTH__ADMIN__PASSWORD_HASH`). Passwords are compared in constant time and login is rate-limited.
 
 ## Docker
 
+The default compose file pulls the published image:
+
 ```powershell
 Copy-Item .env.example .env
 # edit .env with your public URL, admin password or OIDC settings
-docker compose up -d --build
+docker compose up -d
+```
+
+If the GHCR package is private, run `docker login ghcr.io` first or make the package public. To update an existing deployment, run `docker compose pull` before `docker compose up -d`.
+
+To build the image locally from this checkout instead, use the development compose file:
+
+```powershell
+docker compose -f docker-compose.dev.yml up -d --build
 ```
 
 The app is available on port 8080. Data is stored in the `netfds-data` volume. Compose service keys use uppercase ASP.NET Core configuration names with `__` nesting, such as `NETFDS__PUBLIC_BASE_URL`; the `NETFDS_*` values in `.env` are Compose-only inputs. Put a TLS-terminating reverse proxy (Caddy, Traefik, nginx) in front and set `NETFDS_PUBLIC_BASE_URL` to the external HTTPS URL.
 
-For PostgreSQL:
+For PostgreSQL, add the override to either file:
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+
+# or, building locally:
+docker compose -f docker-compose.dev.yml -f docker-compose.postgres.yml up -d --build
 ```
 
 Set `NETFDS_DB_PASSWORD` in `.env` first.
