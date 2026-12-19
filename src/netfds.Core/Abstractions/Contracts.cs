@@ -113,6 +113,7 @@ public interface IJobQueue
     Task<Guid> EnqueueAsync(string type, object payload, string? coalescingKey = null, int priority = 0, TimeSpan? delay = null, CancellationToken cancellationToken = default);
     Task<BackgroundJob?> ClaimNextAsync(string workerId, TimeSpan lease, CancellationToken cancellationToken = default);
     Task CompleteAsync(Guid jobId, CancellationToken cancellationToken = default);
+    Task CompleteWithWarningsAsync(Guid jobId, string summary, CancellationToken cancellationToken = default);
     Task FailAsync(Guid jobId, string error, TimeSpan? retryDelay = null, CancellationToken cancellationToken = default);
     Task UpdateProgressAsync(Guid jobId, string progress, CancellationToken cancellationToken = default);
 }

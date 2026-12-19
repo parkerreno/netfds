@@ -83,7 +83,13 @@ public sealed class AdminPagesTests(NetfdsFactory factory) : IClassFixture<Netfd
                 IsPublished = true,
             };
             db.Apps.Add(importedApp);
-            var job = new BackgroundJob { Type = "test.job", Status = JobStatus.Succeeded };
+            var job = new BackgroundJob
+            {
+                Type = "github-release",
+                Status = JobStatus.CompletedWithWarnings,
+                PayloadJson = $$"""{"sourceId":"{{source.Id}}"}""",
+                Progress = "Imported 0, skipped 1 (app-release.apk (218.2 MB) over the 200 MB limit).",
+            };
             db.BackgroundJobs.Add(job);
             await db.SaveChangesAsync();
             appId = app.Id;
@@ -112,6 +118,13 @@ public sealed class AdminPagesTests(NetfdsFactory factory) : IClassFixture<Netfd
         Assert.Contains("Edit import source", sourcePage);
         Assert.Contains("Open bound app", sourcePage);
         Assert.Contains("sourceType", sourcePage);
+        Assert.Contains("Max APK size", sourcePage);
+        Assert.Contains("Job history", sourcePage);
+
+        var filteredJobs = await client.GetStringAsync($"/admin/jobs?sourceId={sourceId}");
+        Assert.Contains("Example upstream", filteredJobs);
+        Assert.Contains("Succeeded with warnings", filteredJobs);
+        Assert.Contains("over the 200 MB limit", filteredJobs);
 
         var importedAppPage = await client.GetStringAsync($"/admin/apps/{importedAppId}");
         Assert.Contains("Mirror provenance", importedAppPage);
@@ -130,6 +143,7 @@ public sealed class AdminPagesTests(NetfdsFactory factory) : IClassFixture<Netfd
         }
 
         var sourcesPage = await client.GetStringAsync("/admin/sources");
+        Assert.Contains("sourceId=", sourcesPage);
         var sourcesToken = ExtractToken(sourcesPage);
 
         var appsPage = await client.GetStringAsync("/admin/apps");

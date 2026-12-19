@@ -53,6 +53,8 @@ public sealed class GitHubSourceJobHandler(
             var releases = await github.GetReleasesAsync(config.Owner, config.Repository, source.LastETag, cancellationToken);
             source.LastETag = releases.ETag;
             var retaggedPublished = false;
+            var skippedExisting = 0;
+            var oversizedAssets = new List<string>();
             if (!releases.NotModified)
             {
                 var imported = 0;
@@ -74,6 +76,7 @@ public sealed class GitHubSourceJobHandler(
 
                         if (asset.Size > config.MaxAssetBytes)
                         {
+                            oversizedAssets.Add($"{asset.Name} ({FormatSize(asset.Size)})");
                             skipped++;
                             continue;
                         }
@@ -87,6 +90,7 @@ public sealed class GitHubSourceJobHandler(
                                 retaggedPublished |= existing.IsPublished;
                             }
 
+                            skippedExisting++;
                             skipped++;
                             continue;
                         }
@@ -116,12 +120,21 @@ public sealed class GitHubSourceJobHandler(
                 source.LastSeenReleaseId = releases.Releases.FirstOrDefault()?.Id.ToString();
             }
 
-            run.Status = JobStatus.Succeeded;
-            run.Message = releases.NotModified ? "No changes." : $"Imported {run.Imported}, skipped {run.Skipped}.";
+            run.Status = oversizedAssets.Count > 0 ? JobStatus.CompletedWithWarnings : JobStatus.Succeeded;
+            run.Message = releases.NotModified ? "No changes." : BuildSummary(run.Imported, skippedExisting, oversizedAssets, config.MaxAssetBytes);
             source.LastRunAt = DateTimeOffset.UtcNow;
             source.NextRunAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + (source.IntervalMinutes * 60_000L);
             run.FinishedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(cancellationToken);
+
+            if (run.Status == JobStatus.CompletedWithWarnings)
+            {
+                await jobs.CompleteWithWarningsAsync(job.Id, run.Message!, cancellationToken);
+            }
+            else
+            {
+                await jobs.UpdateProgressAsync(job.Id, run.Message!, cancellationToken);
+            }
 
             if (retaggedPublished)
             {
@@ -194,6 +207,39 @@ public sealed class GitHubSourceJobHandler(
         }
 
         return changed;
+    }
+
+    private static string BuildSummary(int imported, int skippedExisting, IReadOnlyList<string> oversizedAssets, long maxAssetBytes)
+    {
+        var details = new List<string>();
+        if (skippedExisting > 0)
+        {
+            details.Add($"{skippedExisting} already imported");
+        }
+
+        if (oversizedAssets.Count > 0)
+        {
+            var listed = string.Join(", ", oversizedAssets.Take(3));
+            if (oversizedAssets.Count > 3)
+            {
+                listed += $" and {oversizedAssets.Count - 3} more";
+            }
+
+            details.Add($"{listed} over the {FormatSize(maxAssetBytes)} limit");
+        }
+
+        if (details.Count == 0)
+        {
+            return $"Imported {imported}.";
+        }
+
+        return $"Imported {imported}, skipped {skippedExisting + oversizedAssets.Count} ({string.Join("; ", details)}).";
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        const double MiB = 1024d * 1024d;
+        return bytes >= MiB ? $"{bytes / MiB:0.#} MB" : $"{bytes / 1024d:0.#} KB";
     }
 
     private static bool Matches(string patterns, string name)

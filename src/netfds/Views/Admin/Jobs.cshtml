@@ -3,6 +3,7 @@
     ViewData["Title"] = "Background jobs";
     var running = Model.Jobs.Count(x => x.Status == JobStatus.Running);
     var pending = Model.Jobs.Count(x => x.Status == JobStatus.Pending);
+    var warnings = Model.Jobs.Count(x => x.Status == JobStatus.CompletedWithWarnings);
     var failed = Model.Jobs.Count(x => x.Status is JobStatus.Failed or JobStatus.Dead);
     var succeeded = Model.Jobs.Count(x => x.Status == JobStatus.Succeeded);
 }
@@ -18,9 +19,18 @@
     </div>
 </div>
 
-<div class="row row-cols-2 lg:row-cols-4 g-3 mb-4">
+@if (Model.SourceFilter is not null)
+{
+    <div class="alert theme-info d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <span>Showing jobs for <a asp-action="Source" asp-route-id="@Model.SourceFilter"><strong>@Model.SourceFilterName</strong></a>.</span>
+        <a asp-action="Jobs">Show all jobs</a>
+    </div>
+}
+
+<div class="row row-cols-2 lg:row-cols-5 g-3 mb-4">
     <div class="col"><div class="admin-stat"><span class="admin-stat-label">Running</span><span class="admin-stat-value">@running</span></div></div>
     <div class="col"><div class="admin-stat"><span class="admin-stat-label">Pending</span><span class="admin-stat-value">@pending</span></div></div>
+    <div class="col"><div class="admin-stat"><span class="admin-stat-label">Warnings</span><span class="admin-stat-value">@warnings</span></div></div>
     <div class="col"><div class="admin-stat"><span class="admin-stat-label">Failed</span><span class="admin-stat-value">@failed</span></div></div>
     <div class="col"><div class="admin-stat"><span class="admin-stat-label">Succeeded</span><span class="admin-stat-value">@succeeded</span></div></div>
 </div>
@@ -28,8 +38,16 @@
 @if (Model.Jobs.Count == 0)
 {
     <div class="admin-empty">
-        <p class="mb-2">No jobs yet.</p>
-        <a class="btn-outline theme-secondary" asp-action="Sources">Add an import source</a>
+        @if (Model.SourceFilter is not null)
+        {
+            <p class="mb-2">No jobs recorded for this source yet.</p>
+            <a class="btn-outline theme-secondary" asp-action="Source" asp-route-id="@Model.SourceFilter">Back to source</a>
+        }
+        else
+        {
+            <p class="mb-2">No jobs yet.</p>
+            <a class="btn-outline theme-secondary" asp-action="Sources">Add an import source</a>
+        }
     </div>
 }
 else
@@ -39,9 +57,10 @@ else
             <thead>
                 <tr>
                     <th>Type</th>
+                    <th>Source</th>
                     <th>Status</th>
                     <th>Attempts</th>
-                    <th>Progress</th>
+                    <th>Result</th>
                     <th>Error</th>
                     <th>Updated</th>
                     <th></th>
@@ -50,19 +69,42 @@ else
             <tbody>
                 @foreach (var job in Model.Jobs)
                 {
-                    var badge = job.Status == JobStatus.Succeeded
-                        ? "theme-success"
-                        : job.Status is JobStatus.Dead or JobStatus.Failed
-                            ? "theme-danger"
-                            : job.Status == JobStatus.Running
-                                ? "theme-primary"
-                                : "theme-secondary";
+                    var badge = job.Status switch
+                    {
+                        JobStatus.Succeeded => "theme-success",
+                        JobStatus.CompletedWithWarnings => "theme-warning",
+                        JobStatus.Failed or JobStatus.Dead => "theme-danger",
+                        JobStatus.Running => "theme-primary",
+                        _ => "theme-secondary",
+                    };
                     <tr>
                         <td><code>@job.Type</code></td>
-                        <td><span class="badge @badge">@job.Status</span></td>
+                        <td>
+                            @if (job.SourceId is { } sourceId && job.SourceName is not null)
+                            {
+                                <a asp-action="Source" asp-route-id="@sourceId">@job.SourceName</a>
+                            }
+                            else if (job.SourceId is not null)
+                            {
+                                <span class="fg-secondary">Deleted source</span>
+                            }
+                            else
+                            {
+                                <span class="fg-secondary">—</span>
+                            }
+                        </td>
+                        <td><span class="badge @badge">@(job.Status == JobStatus.CompletedWithWarnings ? "Succeeded with warnings" : job.Status.ToString())</span></td>
                         <td>@job.Attempts / @job.MaxAttempts</td>
-                        <td class="small fg-secondary">@job.Progress</td>
-                        <td class="small fg-danger text-break">@(job.Status == JobStatus.Succeeded || job.LastError is null ? "" : job.LastError[..Math.Min(160, job.LastError.Length)])</td>
+                        <td class="small fg-secondary text-break">@(string.IsNullOrWhiteSpace(job.Progress) ? "—" : job.Progress)</td>
+                        <td class="small fg-danger text-break">
+                            @if ((job.Status is JobStatus.Failed or JobStatus.Dead) && job.LastError is not null)
+                            {
+                                <details>
+                                    <summary>@job.LastError[..Math.Min(120, job.LastError.Length)]</summary>
+                                    <pre class="small mb-0 text-break" style="white-space: pre-wrap;">@job.LastError</pre>
+                                </details>
+                            }
+                        </td>
                         <td class="small">@DateTimeOffset.FromUnixTimeMilliseconds(job.UpdatedAtMs).LocalDateTime.ToString("u")</td>
                         <td>
                             <div class="admin-table-actions">

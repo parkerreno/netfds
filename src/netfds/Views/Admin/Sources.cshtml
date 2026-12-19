@@ -90,6 +90,7 @@ else
                                     @Html.AntiForgeryToken()
                                     <button class="btn-outline theme-primary btn-sm" type="submit">Run now</button>
                                 </form>
+                                <a class="btn-outline theme-secondary btn-sm" asp-action="Jobs" asp-route-sourceId="@source.Id">Jobs</a>
                                 <a class="btn-outline theme-secondary btn-sm" asp-action="Source" asp-route-id="@source.Id">Edit</a>
                                 <form method="post" asp-action="DeleteSource" asp-route-id="@source.Id" onsubmit="return confirm('Delete this import source? This cannot be undone.');">
                                     @Html.AntiForgeryToken()

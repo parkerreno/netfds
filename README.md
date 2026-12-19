@@ -120,6 +120,8 @@ docker pull ghcr.io/parkerreno/netfds:latest
 
 Admin → **Import sources** → **Add source**. Choose **GitHub releases**, enter `owner/repository`, an asset glob such as `*.apk`, and whether imports should auto-publish. A token is optional but recommended and can be supplied through `GITHUB__TOKEN`.
 
+Set **Max APK size (MB)** to the largest asset the source may download (200 MB by default). Larger assets are skipped, the reason is recorded on the job, and the run is marked **Succeeded with warnings** in Admin → **Background jobs** instead of **Succeeded**. Source rows and the source edit page link directly to that source's job history.
+
 Enable **Include prereleases** to import GitHub releases marked as prereleases. Enable **Treat prereleases as beta** as well to tag those imports with the F-Droid `Beta` release channel; clients then hide them unless the user allows beta updates. Prereleases imported before this option is enabled are retagged on the next run. Channel keys are matched case-insensitively and normalized to `Beta`, which is the key the official client compares against.
 
 ### Mirror another F-Droid repository

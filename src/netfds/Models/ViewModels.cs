@@ -160,7 +160,23 @@ public sealed class AboutViewModel
 
 public sealed class JobsViewModel
 {
-    public IReadOnlyList<BackgroundJob> Jobs { get; init; } = [];
+    public IReadOnlyList<AdminJobRow> Jobs { get; init; } = [];
+    public Guid? SourceFilter { get; init; }
+    public string? SourceFilterName { get; init; }
+}
+
+public sealed class AdminJobRow
+{
+    public Guid Id { get; init; }
+    public string Type { get; init; } = string.Empty;
+    public JobStatus Status { get; init; }
+    public int Attempts { get; init; }
+    public int MaxAttempts { get; init; }
+    public string? Progress { get; init; }
+    public string? LastError { get; init; }
+    public long UpdatedAtMs { get; init; }
+    public Guid? SourceId { get; init; }
+    public string? SourceName { get; init; }
 }
 
 public sealed class SourcesViewModel
@@ -195,6 +211,7 @@ public sealed class SourceEditViewModel
     public string? Owner { get; set; }
     public string? Repository { get; set; }
     public string? AssetPattern { get; set; }
+    public int MaxAssetSizeMb { get; set; } = 200;
     public string? Url { get; set; }
     public string? Fingerprint { get; set; }
     public string? Packages { get; set; }

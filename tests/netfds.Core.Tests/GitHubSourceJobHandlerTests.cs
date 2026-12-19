@@ -30,6 +30,7 @@ public sealed class GitHubSourceJobHandlerTests
         Assert.Equal(new[] { ReleaseChannelKeys.Beta }, beta.ReleaseChannels);
         var stable = Assert.Single(fixture.Importer.Calls, x => x.SourceUrl!.EndsWith("/stable.apk", StringComparison.Ordinal));
         Assert.Null(stable.ReleaseChannels);
+        Assert.Empty(fixture.JobQueue.Warnings);
     }
 
     [Fact]
@@ -73,6 +74,26 @@ public sealed class GitHubSourceJobHandlerTests
         Assert.Contains(fixture.RepositoryId, fixture.Publisher.Published);
     }
 
+    [Fact]
+    public async Task OversizedAssetCompletesJobWithWarning()
+    {
+        await using var fixture = await Fixture.CreateAsync(
+            treatPrereleaseAsBeta: false,
+            maxAssetBytes: 2,
+            assetSize: 3);
+
+        await fixture.Handler.HandleAsync(fixture.Job, CancellationToken.None);
+
+        Assert.Empty(fixture.Importer.Calls);
+        var warning = Assert.Single(fixture.JobQueue.Warnings);
+        Assert.Contains("over the", warning);
+        Assert.Contains("beta.apk", warning);
+
+        var run = await fixture.Db.ImportSourceRuns.SingleAsync();
+        Assert.Equal(JobStatus.CompletedWithWarnings, run.Status);
+        Assert.Contains("over the", run.Message);
+    }
+
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly string _root;
@@ -83,6 +104,7 @@ public sealed class GitHubSourceJobHandlerTests
             GitHubSourceJobHandler handler,
             RecordingImporter importer,
             RecordingPublisher publisher,
+            RecordingJobQueue jobQueue,
             BackgroundJob job,
             Guid repositoryId)
         {
@@ -91,6 +113,7 @@ public sealed class GitHubSourceJobHandlerTests
             Handler = handler;
             Importer = importer;
             Publisher = publisher;
+            JobQueue = jobQueue;
             Job = job;
             RepositoryId = repositoryId;
         }
@@ -99,13 +122,16 @@ public sealed class GitHubSourceJobHandlerTests
         public GitHubSourceJobHandler Handler { get; }
         public RecordingImporter Importer { get; }
         public RecordingPublisher Publisher { get; }
+        public RecordingJobQueue JobQueue { get; }
         public BackgroundJob Job { get; }
         public Guid RepositoryId { get; }
 
         public static async Task<Fixture> CreateAsync(
             bool treatPrereleaseAsBeta,
             bool seedExistingPrerelease = false,
-            IReadOnlyList<string>? existingChannels = null)
+            IReadOnlyList<string>? existingChannels = null,
+            long maxAssetBytes = 209_715_200,
+            long assetSize = 3)
         {
             var root = Path.Combine(Path.GetTempPath(), $"netfds-github-{Guid.CreateVersion7():N}");
             Directory.CreateDirectory(root);
@@ -135,6 +161,7 @@ public sealed class GitHubSourceJobHandlerTests
                 TreatPrereleaseAsBeta = treatPrereleaseAsBeta,
                 MaxReleases = 2,
                 MaxAssetsPerRun = 10,
+                MaxAssetBytes = maxAssetBytes,
             };
             var source = new ImportSource
             {
@@ -191,21 +218,22 @@ public sealed class GitHubSourceJobHandlerTests
 
             await db.SaveChangesAsync();
 
-            var http = new HttpClient(new StubHttpHandler());
+            var http = new HttpClient(new StubHttpHandler(assetSize));
             var github = new GitHubReleaseClient(
                 http,
                 Options.Create(new GitHubOptions()),
                 NullLogger<GitHubReleaseClient>.Instance);
             var importer = new RecordingImporter();
             var publisher = new RecordingPublisher();
-            var handler = new GitHubSourceJobHandler(db, github, importer, publisher, new RecordingJobQueue());
+            var jobQueue = new RecordingJobQueue();
+            var handler = new GitHubSourceJobHandler(db, github, importer, publisher, jobQueue);
             var job = new BackgroundJob
             {
                 Type = GitHubSourceJobHandler.JobType,
                 PayloadJson = JsonSerializer.Serialize(new GitHubSourcePayload(source.Id), JsonOptions),
             };
 
-            return new Fixture(root, db, handler, importer, publisher, job, repository.Id);
+            return new Fixture(root, db, handler, importer, publisher, jobQueue, job, repository.Id);
         }
 
         public async ValueTask DisposeAsync()
@@ -221,7 +249,7 @@ public sealed class GitHubSourceJobHandlerTests
         }
     }
 
-    private sealed class StubHttpHandler : HttpMessageHandler
+    private sealed class StubHttpHandler(long assetSize) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
@@ -247,7 +275,7 @@ public sealed class GitHubSourceJobHandlerTests
                                 id = 22L,
                                 name = "beta.apk",
                                 browser_download_url = "https://example.org/downloads/beta.apk",
-                                size = 3L,
+                                size = assetSize,
                                 content_type = "application/vnd.android.package-archive",
                             },
                         },
@@ -267,7 +295,7 @@ public sealed class GitHubSourceJobHandlerTests
                                 id = 11L,
                                 name = "stable.apk",
                                 browser_download_url = "https://example.org/downloads/stable.apk",
-                                size = 3L,
+                                size = assetSize,
                                 content_type = "application/vnd.android.package-archive",
                             },
                         },
@@ -333,6 +361,7 @@ public sealed class GitHubSourceJobHandlerTests
 
     private sealed class RecordingJobQueue : IJobQueue
     {
+        public List<string> Warnings { get; } = [];
         public Task<Guid> EnqueueAsync(
             string type,
             object payload,
@@ -348,6 +377,12 @@ public sealed class GitHubSourceJobHandlerTests
 
         public Task CompleteAsync(Guid jobId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Task CompleteWithWarningsAsync(Guid jobId, string summary, CancellationToken cancellationToken = default)
+        {
+            Warnings.Add(summary);
+            return Task.CompletedTask;
+        }
 
         public Task FailAsync(
             Guid jobId,
