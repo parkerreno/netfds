@@ -424,12 +424,21 @@ public sealed class AdminController(
 
     [HttpPost("signing/generate")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> GenerateKey(Guid id)
+    public async Task<IActionResult> GenerateKey(Guid id, string? confirmedFingerprint)
     {
         var repository = await db.Repositories.SingleOrDefaultAsync(x => x.Id == id);
         if (repository is null)
         {
             return NotFound();
+        }
+
+        var current = await db.SigningKeys.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.RepositoryId == id && x.IsActive);
+        if (current is not null &&
+            !string.Equals(current.CertificateSha256, confirmedFingerprint, StringComparison.Ordinal))
+        {
+            TempData["Message"] = "Download a backup of the current signing key before generating a new one.";
+            return RedirectToAction(nameof(Signing));
         }
 
         await signingKeys.GenerateAsync(id, $"CN={repository.DefaultName.Replace(",", " ")}, O=netfds");

@@ -6,6 +6,7 @@
     ViewData["AdminParentAction"] = "Repo";
     ViewData["AdminParentTitle"] = "Repository settings";
     ViewData["AdminParentId"] = Model.RepositoryId;
+    var hasKey = !string.IsNullOrWhiteSpace(Model.Fingerprint);
 }
 
 <div class="admin-page-header">
@@ -62,11 +63,129 @@
             <div class="card-body">
                 <h2 class="h5">Generate a new key</h2>
                 <p class="small fg-secondary">Existing clients trust the current certificate. Generate a new key only for a new repository or a planned key rotation.</p>
-                <form method="post" asp-action="GenerateKey" asp-route-id="@Model.RepositoryId" onsubmit="return confirm('Generate a new signing key? Existing clients may reject future updates.');">
-                    @Html.AntiForgeryToken()
-                    <button class="btn-outline theme-danger" type="submit">Generate new key</button>
-                </form>
+                <button class="btn-outline theme-danger" type="button"
+                        data-bs-toggle="dialog" data-bs-target="#generateKeyDialog"
+                        data-key-generate-trigger>Generate new key</button>
             </div>
         </div>
     </div>
 </div>
+
+<dialog class="dialog" id="generateKeyDialog" aria-labelledby="generateKeyDialogTitle">
+    <div class="dialog-header">
+        <h2 class="dialog-title" id="generateKeyDialogTitle">Generate a new signing key?</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
+    </div>
+    <div class="dialog-body">
+        @if (hasKey)
+        {
+            <p>Generating a new key replaces the current certificate. Clients that already trust it may reject future updates, and the current private key cannot be recovered afterwards.</p>
+            <div class="alert theme-warning small" role="note">
+                Download a backup of the current key before continuing.
+            </div>
+            <dl class="row small mb-3">
+                <dt class="sm:col-3">Fingerprint</dt>
+                <dd class="sm:col-9 font-monospace text-break mb-0">@Model.Fingerprint</dd>
+            </dl>
+            <form method="post" asp-action="ExportKey" asp-route-id="@Model.RepositoryId" id="keyBackupForm">
+                @Html.AntiForgeryToken()
+                <label class="form-label" for="confirmExportPassword">PKCS#12 password</label>
+                <div class="admin-action-row">
+                    <input class="form-control flex-grow-1" id="confirmExportPassword" name="password" type="password"
+                           required minlength="6" autocomplete="new-password" />
+                    <button class="btn-outline theme-secondary" type="submit" data-key-backup-download>Download .pfx</button>
+                </div>
+            </form>
+            <p class="small fg-secondary mt-2 mb-0" data-key-backup-status aria-live="polite">
+                Download the current key to enable key generation.
+            </p>
+            <p class="small fg-danger mt-2 mb-0" data-key-backup-error role="alert" hidden></p>
+        }
+        else
+        {
+            <p class="mb-0">No signing key exists yet. Generate the first key for this repository?</p>
+        }
+    </div>
+    <div class="dialog-footer">
+        <button type="button" class="btn-outline theme-secondary" data-bs-dismiss="dialog">Cancel</button>
+        <form method="post" asp-action="GenerateKey" asp-route-id="@Model.RepositoryId" id="generateKeyForm">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="confirmedFingerprint" value="" data-key-confirmed-fingerprint />
+            <button class="btn-solid theme-danger" type="submit" data-key-generate-button disabled="@hasKey">Generate new key</button>
+        </form>
+    </div>
+</dialog>
+
+@section Scripts {
+    <script>
+        (() => {
+            const dialog = document.getElementById('generateKeyDialog');
+            if (!dialog) return;
+
+            const fingerprint = @Json.Serialize(Model.Fingerprint ?? string.Empty);
+            const hasKey = fingerprint.length > 0;
+            const fileName = @Json.Serialize($"netfds-{Model.RepositoryId:N}.pfx");
+            const trigger = document.querySelector('[data-key-generate-trigger]');
+            const backupForm = document.getElementById('keyBackupForm');
+            const confirmedInput = dialog.querySelector('[data-key-confirmed-fingerprint]');
+            const downloadButton = dialog.querySelector('[data-key-backup-download]');
+            const generateButton = dialog.querySelector('[data-key-generate-button]');
+            const status = dialog.querySelector('[data-key-backup-status]');
+            const error = dialog.querySelector('[data-key-backup-error]');
+
+            const reset = () => {
+                confirmedInput.value = '';
+                generateButton.disabled = hasKey;
+                if (!backupForm) return;
+                backupForm.reset();
+                status.textContent = 'Download the current key to enable key generation.';
+                status.classList.remove('fg-success');
+                error.hidden = true;
+            };
+
+            trigger?.addEventListener('click', reset);
+
+            backupForm?.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                error.hidden = true;
+                downloadButton.disabled = true;
+                status.textContent = 'Downloading the current key…';
+                status.classList.remove('fg-success');
+
+                try {
+                    const response = await fetch(backupForm.action, {
+                        method: 'POST',
+                        body: new FormData(backupForm),
+                    });
+                    if (!response.ok) {
+                        throw new Error(`The server returned ${response.status}.`);
+                    }
+
+                    const url = URL.createObjectURL(await response.blob());
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = fileName;
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                    confirmedInput.value = fingerprint;
+                    generateButton.disabled = false;
+                    status.textContent = 'Backup downloaded. You can generate a new key now.';
+                    status.classList.add('fg-success');
+                } catch (ex) {
+                    error.textContent = `The key could not be downloaded. ${ex.message}`;
+                    error.hidden = false;
+                    status.textContent = 'Download the current key to enable key generation.';
+                } finally {
+                    downloadButton.disabled = false;
+                }
+            });
+
+            dialog.querySelector('#generateKeyForm')?.addEventListener('submit', () => {
+                generateButton.disabled = true;
+            });
+        })();
+    </script>
+}
