@@ -3,6 +3,8 @@
 
 # netfds
 
+[![CI](https://github.com/parkerreno/netfds/actions/workflows/ci.yml/badge.svg)](https://github.com/parkerreno/netfds/actions/workflows/ci.yml)
+
 A self-hosted, F-Droid-compatible repository server.
 
 netfds publishes the files the official F-Droid client expects (`entry.jar`, signed `index-v2.json`, APKs, icons and screenshots), provides a public app browser and an admin UI, and can import APKs manually or from GitHub releases and other F-Droid repositories.
@@ -89,6 +91,16 @@ docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d --buil
 
 Set `NETFDS_DB_PASSWORD` in `.env` first.
 
+### Container images
+
+CI publishes multi-arch images (`linux/amd64`, `linux/arm64`) to GitHub Container Registry after every successful build on `main` and for `v*` tags:
+
+```powershell
+docker pull ghcr.io/parkerreno/netfds:latest
+```
+
+`latest` tracks the default branch and the newest stable `v*` release (prereleases do not move it). Other image tags are the branch name, `sha-<short>`, and `X.Y.Z` / `X.Y` for `vX.Y.Z` releases.
+
 ## Imports
 
 ### GitHub releases
@@ -107,6 +119,8 @@ Admin → **Import sources** → **Add source**. Choose **MirrorRepo**, enter th
 dotnet build netfds.slnx
 dotnet test netfds.slnx
 ```
+
+CI runs in `.github/workflows/ci.yml`. Pull requests build, test and package the app; pushes to `main` and `v*` tags additionally publish the container image. Test results appear as a check run on the workflow, with TRX and coverage files available as artifacts.
 
 EF Core migrations live in `src/netfds.Infrastructure/Data/Migrations` and are applied on startup.
 
